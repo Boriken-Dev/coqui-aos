@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A project's context files, from specification revision af1fa7d, in every language (`context_files`, `contextFiles`):
+  `AGENTS.md` and `AGENTS.*.md` in each directory from the project root to the working directory and in its `.agents`
+  directory, named by `AGENTS_CONTEXT` and `AGENTS_DIR` (lists in the platform's separator, an invalid entry reported),
+  the local files last, the paths a harness loads itself left out and, for a change of directory, only the levels not
+  yet received. The vectors move to that revision (`context.json`). Rust adds `ProjectContext`, `ContextFiles` and
+  `context_files` and the runner's new file.
 - Rust: `composed_environment_running` runs each overlay's env scripts where the order of application puts them (after that
   overlay's `env_files`, `env` and `paths`), through a callback that starts the process and returns its standard output or
   why it gave none (`ScriptFailure`). It reads the output as the specification defines, applies it unsubstituted over
