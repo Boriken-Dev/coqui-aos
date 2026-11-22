@@ -142,6 +142,15 @@ class NodeFs implements FileSystem          // from "coqui-aos/node"; a reparse 
 
 The core joins a root and a name with `/` (`joinPath`), which `node:fs` accepts on Windows too. `treeDigest` checks every entry with `metadata` before it reads or descends, and refuses a listed name that is empty, `.`, `..` or holds `/`, `\` or NUL, and a name that is not Unicode (`non-utf8-name`). `NodeFs.read` and `list` open through links, as `node:fs` does: a link swapped in between `metadata` and `read` is followed, so read only trees no one else can write.
 
+## A project's context files (`contextFiles`)
+
+```ts
+contextFiles(fs: FileSystem, query: { root?, cwd, agentsDir?, agentsContext?, separator?, native?, delivered? }): Promise<ContextFiles>
+interface ContextFiles { files, skipped, ignored, levels: readonly string[] }
+```
+
+The specification's *Project context files*: `AGENTS.md` and `AGENTS.*.md` (the value of `AGENTS_CONTEXT`) in each level's directory and in each `AGENTS_DIR` directory inside it (`.agents` by default), from `root` down to `cwd`, local files last. Paths are absolute and written with `/`; the two variables' values are passed in and `separator` defaults to `:`. `native` is the paths, relative to a level, that the harness loads itself (`skipped`); `delivered` the levels already received. An invalid entry is in `ignored`.
+
 ## What an overlay's files contribute
 
 ```ts

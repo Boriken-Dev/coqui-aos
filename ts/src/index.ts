@@ -12,6 +12,7 @@ export { Source, type SourceKind } from "./source.ts";
 export * from "./digest.ts";
 export * from "./tree.ts";
 export * from "./fs.ts";
+export * from "./project_context.ts";
 export { DEFAULT_KEYS, INTERPRETERS, defaultOn, defaultPaths, pathsOf, rulesOf, contextOf, contextIgnored, harnessContextOf, bundledSkills, skillEntries, skillsOf, envFilesOf, PartialLock, checkRequirements, dependenciesOf, type SkillOrigin, type SkillEntry, type Dependency } from "./defaults.ts";
 export * from "./compose.ts";
 export { Environment, Facts, type FactsFields } from "./environment.ts";
