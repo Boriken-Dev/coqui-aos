@@ -128,7 +128,7 @@ pub fn coqui_aos::vectors::Report::assert_clean(&self)
 pub fn coqui_aos::vectors::Report::is_clean(&self) -> bool
 pub struct coqui_aos::vectors::Runner
 impl coqui_aos::vectors::Runner
-pub const coqui_aos::vectors::Runner::FILES: [&'static str; 14]
+pub const coqui_aos::vectors::Runner::FILES: [&'static str; 15]
 pub fn coqui_aos::vectors::Runner::effective(self, impl core::ops::function::Fn(&coqui_aos::Document, &coqui_aos::Facts) -> core::result::Result<coqui_aos::Effective, coqui_aos::Error> + 'static) -> Self
 pub fn coqui_aos::vectors::Runner::host_non_defaults(self, alloc::vec::Vec<coqui_aos::NonDefaultSetting>) -> Self
 pub fn coqui_aos::vectors::Runner::new(impl core::convert::Into<std::path::PathBuf>) -> Self
@@ -558,6 +558,11 @@ pub coqui_aos::Composition::routing: alloc::vec::Vec<alloc::string::String>
 pub coqui_aos::Composition::rules: alloc::vec::Vec<(alloc::string::String, alloc::string::String)>
 pub coqui_aos::Composition::skill_collisions: alloc::vec::Vec<alloc::string::String>
 pub coqui_aos::Composition::skills: alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+#[non_exhaustive] pub struct coqui_aos::ContextFiles
+pub coqui_aos::ContextFiles::files: alloc::vec::Vec<std::path::PathBuf>
+pub coqui_aos::ContextFiles::ignored: alloc::vec::Vec<alloc::string::String>
+pub coqui_aos::ContextFiles::levels: alloc::vec::Vec<std::path::PathBuf>
+pub coqui_aos::ContextFiles::skipped: alloc::vec::Vec<std::path::PathBuf>
 #[non_exhaustive] pub struct coqui_aos::Cycle(pub alloc::vec::Vec<alloc::string::String>)
 impl core::error::Error for coqui_aos::Cycle
 impl core::fmt::Display for coqui_aos::Cycle
@@ -922,6 +927,14 @@ pub coqui_aos::Preparation::arguments: core::option::Option<alloc::vec::Vec<allo
 pub coqui_aos::Preparation::phase: core::option::Option<coqui_aos::Phase>
 pub coqui_aos::Preparation::record: core::option::Option<coqui_aos::SetupRecord>
 pub coqui_aos::Preparation::steps: alloc::vec::Vec<coqui_aos::Step>
+pub struct coqui_aos::ProjectContext
+impl coqui_aos::ProjectContext
+pub fn coqui_aos::ProjectContext::agents_context(self, core::option::Option<alloc::string::String>) -> Self
+pub fn coqui_aos::ProjectContext::agents_dir(self, core::option::Option<alloc::string::String>) -> Self
+pub fn coqui_aos::ProjectContext::delivered<I, P>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = P>, P: core::convert::Into<std::path::PathBuf>
+pub fn coqui_aos::ProjectContext::native<I, S>(self, I) -> Self where I: core::iter::traits::collect::IntoIterator<Item = S>, S: core::convert::Into<alloc::string::String>
+pub fn coqui_aos::ProjectContext::new(core::option::Option<std::path::PathBuf>, std::path::PathBuf) -> Self
+pub fn coqui_aos::ProjectContext::separator(self, char) -> Self
 #[non_exhaustive] pub struct coqui_aos::ReadRequest
 pub coqui_aos::ReadRequest::context: core::option::Option<serde_json::map::Map<alloc::string::String, serde_json::value::Value>>
 pub coqui_aos::ReadRequest::from: core::option::Option<u64>
@@ -1159,6 +1172,7 @@ pub fn coqui_aos::composed_environment(&[(&coqui_aos::Document, coqui_aos::Facts
 pub fn coqui_aos::composed_environment_running(&[(&coqui_aos::Document, coqui_aos::Facts)], coqui_aos::Environment, &alloc::collections::btree::map::BTreeMap<alloc::string::String, coqui_aos::HookRun>, &mut alloc::vec::Vec<coqui_aos::NonDefaultSetting>, &mut dyn core::ops::function::FnMut(&coqui_aos::ScriptCall<'_>) -> coqui_aos::ScriptResult) -> coqui_aos::ComposedEnvironment
 pub fn coqui_aos::composition_order(&alloc::collections::btree::map::BTreeMap<alloc::string::String, coqui_aos::Document>, &[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String>
 pub fn coqui_aos::context_file_text<'a>(&'a [u8], &coqui_aos::Settings) -> core::result::Result<&'a [u8], coqui_aos::Error>
+pub fn coqui_aos::context_files<F: coqui_aos::FileSystem>(&F, &coqui_aos::ProjectContext) -> coqui_aos::ContextFiles
 pub fn coqui_aos::context_ignored(&coqui_aos::Document, &coqui_aos::OverlayTree) -> alloc::vec::Vec<alloc::string::String>
 pub fn coqui_aos::context_of(&coqui_aos::Document, &coqui_aos::OverlayTree) -> alloc::vec::Vec<alloc::string::String>
 pub fn coqui_aos::context_text(&[u8], &coqui_aos::Template, &coqui_aos::Settings) -> core::result::Result<alloc::string::String, coqui_aos::Error>

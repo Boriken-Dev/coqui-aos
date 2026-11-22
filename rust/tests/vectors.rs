@@ -54,6 +54,11 @@ fn compose_vectors() {
 }
 
 #[test]
+fn context() {
+    run("context.json");
+}
+
+#[test]
 fn effective_vectors() {
     run("effective.json");
 }
