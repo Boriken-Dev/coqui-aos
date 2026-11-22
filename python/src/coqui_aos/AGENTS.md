@@ -104,6 +104,15 @@ class OverlayTree                 # paths and the bytes read: from_texts, with_t
 
 `metadata` does not follow a link. `PathFS.read` and `list` open through links: a link swapped in between `metadata` and `read` is followed, so read only trees no one else can write. A caller supplies its own `FileSystem` (an archive, a remote tree).
 
+## A project's context files
+
+```python
+context_files(fs, root, cwd, *, agents_dir=None, agents_context=None, separator=None, native=(), delivered=()) -> ContextFiles
+class ContextFiles(NamedTuple): files, skipped, ignored, levels      # lists of PurePath (ignored: str)
+```
+
+The specification's *Project context files*: `AGENTS.md` and `AGENTS.*.md` (the value of `AGENTS_CONTEXT`) in each level's directory and in each `AGENTS_DIR` directory inside it (`.agents` by default), from `root` down to `cwd`, local files last. The two variables' values are passed in (the library reads no environment); `separator` defaults to `os.pathsep`. `native` is the paths, relative to a level and written with `/`, that the harness loads itself; `delivered` the levels already received. An invalid entry is in `ignored`.
+
 ## Composition and the environment
 
 ```python

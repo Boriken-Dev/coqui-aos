@@ -23,6 +23,7 @@ from ._hooks import *  # noqa: F403
 from ._icon import *  # noqa: F403
 from ._knowledge import *  # noqa: F403
 from ._names import *  # noqa: F403
+from ._project_context import *  # noqa: F403
 from ._settings import *  # noqa: F403
 from ._skills import *  # noqa: F403
 from ._source import *  # noqa: F403
