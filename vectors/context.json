@@ -98,8 +98,8 @@
         "/p/AGENTS.md.bak",
         "/p/AGENTS.txt",
         "/p/AGENTS",
-        "/p/.agents/notes/AGENTS.md",
-        "/p/.agents/kb/x.md"
+        "/p/.agents/more/AGENTS.md",
+        "/p/.agents/sub/x.md"
       ],
       "expect": {
         "files": [
@@ -168,21 +168,21 @@
     {
       "id": "a-level-that-is-an-agents-directory-is-skipped",
       "root": "/p",
-      "cwd": "/p/.agents/kb",
+      "cwd": "/p/.agents/sub",
       "files": [
         "/p/AGENTS.md",
         "/p/.agents/AGENTS.md",
-        "/p/.agents/kb/AGENTS.md"
+        "/p/.agents/sub/AGENTS.md"
       ],
       "expect": {
         "files": [
           "/p/AGENTS.md",
           "/p/.agents/AGENTS.md",
-          "/p/.agents/kb/AGENTS.md"
+          "/p/.agents/sub/AGENTS.md"
         ],
         "levels": [
           "/p",
-          "/p/.agents/kb"
+          "/p/.agents/sub"
         ]
       }
     },
