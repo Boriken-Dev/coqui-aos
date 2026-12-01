@@ -1,0 +1,15 @@
+[[allow]]
+files = [
+  "vectors/context.json",
+  "rust/src/context.rs",
+  "python/src/coqui_aos/_project_context.py",
+  "ts/src/project_context.ts",
+  "dart/lib/src/project_context.dart",
+  "rust/AGENTS.md",
+  "python/src/coqui_aos/AGENTS.md",
+  "ts/AGENTS.md",
+  "dart/AGENTS.md",
+  "CHANGELOG.md",
+]
+phrases = [".agents", ".agents/sub", ".agents/more", ".agents/AGENTS.md", ".agents/AGENTS.local.md", ".agents/AGENTS.c.md"]
+reason = "the project_context lookup of the Agent Overlay Specification reads AGENTS.md and AGENTS.local.md from a project's .agents folder; the vectors pin that behaviour in every language"

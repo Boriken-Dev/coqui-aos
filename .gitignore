@@ -2,6 +2,7 @@
 /.*
 !/.gitignore
 !/.gitattributes
+!/.leak-check-allow
 !/.github/
 
 # Agent config and personal overrides, at any depth.
