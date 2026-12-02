@@ -1,7 +1,7 @@
 {
   "about": "The Agent Overlay Specification's conformance vectors, copied byte for byte with git cat-file. Copy them again from a later revision, and change the commit and every digest, to move coqui-aos to it.",
   "repository": "https://github.com/Boriken-Dev/agent-overlay-spec",
-  "commit": "af1fa7d69ad0d45cd62a3467c03b1762ddcf3957",
+  "commit": "d06a5d93a28abab3aa8b470f265dda81e101a26a",
   "path": "tests/vectors",
   "edition": "0.1.0-draft",
   "files": {
