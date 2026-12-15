@@ -92,7 +92,7 @@ export interface SkillPlan {
   /** `[name, overlay, catalogs]`. */
   readonly ambiguous: Array<readonly [string, string, string[]]>;
   readonly unpinned: Array<readonly [string, string]>;
-  /** `[id, name, overlay]` such as `insecure-transport` and `private-source`. */
+  /** `[id, name, overlay]` such as `plain-transport` and `private-source`. */
   readonly nonDefaults: Array<readonly [string, string, string]>;
   /** `[name, overlay]`: asked of a consumer that does not fetch. */
   readonly notFetched: Array<readonly [string, string]>;
@@ -217,7 +217,7 @@ export function resolveSkills(
         let lower = asciiLower(location);
         if (lower.startsWith("git+")) lower = lower.slice(4);
         if (lower.startsWith("http://") || lower.startsWith("git://")) {
-          plan.nonDefaults.push(["insecure-transport", entry.name, identity]);
+          plan.nonDefaults.push(["plain-transport", entry.name, identity]);
         }
         if (hostIsPrivate(sourceHost(location))) plan.nonDefaults.push(["private-source", entry.name, identity]);
       }

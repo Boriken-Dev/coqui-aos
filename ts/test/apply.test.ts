@@ -26,12 +26,12 @@ test("a URL that is not ASCII in its first seven characters is not a crash", () 
   effective(doc, new Facts("linux"));
 });
 
-test("an insecure URL is reported unless it is loopback", () => {
+test("a plain http URL is reported unless it is loopback", () => {
   const ids = (url: string): string[] =>
     effective(manifest({ mcp: { servers: [{ name: "s", url }] } }), new Facts("linux", { pinned: true })).nonDefaults.map(
       (item) => item.id,
     );
-  assert.deepEqual(ids("http://example.com/mcp"), ["insecure-transport"]);
+  assert.deepEqual(ids("http://example.com/mcp"), ["plain-transport"]);
   assert.deepEqual(ids("HTTP://LOCALHOST:8080/mcp"), []);
   assert.deepEqual(ids("http://127.0.0.1/mcp"), []);
 });

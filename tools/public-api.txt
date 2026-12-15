@@ -401,7 +401,7 @@ pub coqui_aos::NonDefaultId::EnvScript
 pub coqui_aos::NonDefaultId::EnvSensitive
 pub coqui_aos::NonDefaultId::Hook
 pub coqui_aos::NonDefaultId::Host(&'static str)
-pub coqui_aos::NonDefaultId::InsecureTransport
+pub coqui_aos::NonDefaultId::PlainTransport
 pub coqui_aos::NonDefaultId::NetworkNotEnforced
 pub coqui_aos::NonDefaultId::NoTimeout
 pub coqui_aos::NonDefaultId::PrivateSource

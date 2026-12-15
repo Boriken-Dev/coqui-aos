@@ -62,6 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Breaking: the non-default setting `insecure-transport` is `plain-transport`**, from specification revision
+  `e07a1b7`, in every language and in the vectors (`NonDefaultId::PlainTransport` in Rust, `PLAIN_TRANSPORT` in
+  Python). It is reported for an MCP server reached over plain `http` on a host other than loopback and for a skill
+  fetched over plain `http` or `git://`; the id names that fact. The old word is not read.
 - **Breaking: hooks run like a harness's own**, from specification revision `ea41520`, in every language.
   A `pre-tool` hook may print `decision = "allow"`, with an `input` object that replaces the call's: hooks
   combine to the tightest (a deny beats an ask, an ask beats an allow), a later hook is given the

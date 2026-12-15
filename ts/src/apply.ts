@@ -505,7 +505,7 @@ export function effective(manifest: Document, facts: Facts): Effective {
       const colon = authority.lastIndexOf(":");
       const host = (colon === -1 ? authority : authority.slice(0, colon)).replace(/[A-Z]/g, (c) => c.toLowerCase());
       if (host !== "localhost" && host !== "[::1]" && !host.startsWith("127.")) {
-        nonDefaults.push(setting("insecure-transport", textOf(server, "name")));
+        nonDefaults.push(setting("plain-transport", textOf(server, "name")));
       }
     }
   }

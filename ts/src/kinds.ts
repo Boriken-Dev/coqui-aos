@@ -39,7 +39,7 @@ export const NON_DEFAULT_IDS = [
   "setup-network",
   "unpinned",
   "secret-read",
-  "insecure-transport",
+  "plain-transport",
   "private-source",
   "hook",
   "unlocked-dependencies",

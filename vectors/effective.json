@@ -1753,7 +1753,7 @@
             "HOST_T"
           ],
           [
-            "insecure-transport",
+            "plain-transport",
             "plain"
           ],
           [
