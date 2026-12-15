@@ -283,7 +283,7 @@ void main() {
     });
   });
 
-  test('a host weakening keeps its own id', () {
+  test('a host-defined non-default keeps its own id', () {
     const mine = NonDefaultSetting('read-only-not-enforced', 'workspace');
     expect(mine.id, 'read-only-not-enforced');
     expect(mine.subject, 'workspace');

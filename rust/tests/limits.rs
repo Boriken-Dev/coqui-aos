@@ -77,10 +77,10 @@ fn a_substitution_limit_is_a_setting_with_no_floor() {
 #[test]
 fn a_setting_past_its_default_is_reported_as_data() {
     assert!(Settings::default().non_defaults().is_empty());
-    let looser = Settings::default()
+    let changed = Settings::default()
         .manifest_depth(Limit::UNBOUNDED)
         .tree_files(Limit::at(10));
-    let reported = looser.non_defaults();
+    let reported = changed.non_defaults();
     let names: Vec<(&str, &str, &str)> = reported
         .iter()
         .map(|setting| {

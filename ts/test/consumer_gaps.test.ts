@@ -164,7 +164,7 @@ test("a refusal that is no limit names none", () => {
   );
 });
 
-test("a host's own weakening keeps its id", () => {
+test("a host-defined non-default keeps its id", () => {
   const mine = hostSetting("read-only-not-enforced", "workspace");
   assert.deepEqual(mine, { id: "read-only-not-enforced", subject: "workspace" });
 });

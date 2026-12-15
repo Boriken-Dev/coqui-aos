@@ -131,9 +131,9 @@ test("a substitution limit is a setting with no floor", () => {
 
 test("a setting past its default is reported as data", () => {
   assert.deepEqual(new Settings().nonDefaults(), []);
-  const looser = new Settings({ manifestDepth: null, treeFiles: 10 });
+  const changed = new Settings({ manifestDepth: null, treeFiles: 10 });
   assert.deepEqual(
-    looser.nonDefaults().map((setting) => [setting.setting, setting.value, setting.default]),
+    changed.nonDefaults().map((setting) => [setting.setting, setting.value, setting.default]),
     [
       ["manifest_depth", "none", "64"],
       ["tree_files", "10", "4096"],

@@ -58,7 +58,7 @@ dart run tool/stage_vectors.dart && dart test -p chrome    # the web, from vecto
   reason; none carries its own copy.
 - The core of an implementation does no I/O: it reads through a small filesystem interface the
   caller supplies (read a file, list a directory, say what a path is without following a link).
-- Every limit is a setting with a default and no floor; a setting looser than its default is
+- Every limit is a setting with a default and no floor; a setting that differs from its default is
   reported as data.
 - A vector file is moved to a later specification revision with `git cat-file blob`, never a
   copy through a shell pipe, and `vectors/AOS-SOURCE.json` changes with it.

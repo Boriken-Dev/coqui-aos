@@ -148,7 +148,7 @@ fn a_skip_is_named_in_the_report() {
 }
 
 #[test]
-fn a_host_defined_weakening_goes_through_the_runner() {
+fn a_host_defined_non_default_goes_through_the_runner() {
     let host = vec![NonDefaultSetting::host(
         "read-only-not-enforced",
         "workspace",

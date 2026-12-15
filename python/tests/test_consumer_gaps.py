@@ -211,10 +211,10 @@ def test_a_refusal_that_is_no_limit_names_none():
     assert caught.value.setting is None
 
 
-# --- a host's own weakening
+# --- a host's own non-default
 
 
-def test_a_host_weakening_keeps_its_id_and_an_aos_word_is_the_aos_id():
+def test_a_host_non_default_keeps_its_id_and_an_aos_word_is_the_aos_id():
     from coqui_aos import NonDefaultId, NonDefaultSetting
 
     mine = NonDefaultSetting.host("read-only-not-enforced", "workspace")
