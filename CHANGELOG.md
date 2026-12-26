@@ -10,17 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Security
 
 - **`check_requirements` (`checkRequirements`) accepts only what it can parse, in every language**: each line of a
-  requirements file has to be `name[extras] versions ; marker` with `--hash=sha256:` options, read from the lines pip
-  itself reads. It looked for known bad shapes before, and let through a path, an archive's file name, a direct
+  requirements file has to be `name[extras] versions ; marker` with `--hash` options, read from the lines pip itself
+  reads. It looked for known bad shapes before, and let through a path, an archive's file name, a direct
   reference without spaces, a short option after a requirement (`x==1 -r more.txt`), a variable pip expands, two
   requirements on a line, and an option line that a comment hid: pip ends a line at a carriage return, a form feed and
   U+2028 too, and does not continue a comment that ends in a backslash. In a lock it also accepted a requirement with no
   hash, with an MD5 hash or with a hash of the wrong length.
   **Fewer files are accepted.** Besides those, a file is now refused for a version that ends as an archive does
-  (`x==1+a.zip`, which pip installs as a file), a marker that does not parse, versions in parentheses, `--hash` followed
-  by a space instead of `=`, a byte-order mark, a comment in the first two lines that declares an encoding other than
-  UTF-8 (pip decodes the file with it, so it reads other lines), and in a lock anything but one `==` clause per
-  requirement.
+  (`x==1+a.zip`, which pip installs as a file), a marker that does not parse, and in a lock anything but one `==`
+  clause per requirement or a hash other than `sha256:` and 64 hexadecimal digits.
+  What pip and PEP 508 accept is still read: versions in parentheses (`requests (>=2.0)`), empty extras (`foo[]`), any
+  character in a marker's quoted string (an `@` there is no direct URL), `--hash` followed by a space, a hash of any
+  algorithm outside a lock, a `coding:` comment naming any encoding (it is a comment; the file is read as UTF-8), and a
+  byte-order mark that opens the file, which is dropped. Only `${NAME}`, the form pip expands, is a variable.
 - Whether a requirements file is a lock (`dependencies_of`, `PartialLock`) and which versions the members of an
   environment pin (`environments`) are read from the same lines, so a requirement hidden from the check is not hidden
   from them either.
