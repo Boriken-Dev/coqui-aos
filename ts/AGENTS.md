@@ -158,8 +158,11 @@ class OverlayTree { static fromPaths(paths), fromTexts(entries), empty();  withT
 rulesOf, contextOf, pathsOf, envFilesOf, skillsOf(manifest, tree), defaultPaths, defaultOn(manifest, key), contextIgnored, harnessContextOf(manifest, harness, tree)
 skillEntries(manifest, tree): SkillEntry[]                // { name, origin, source, key, pin, from }
 dependenciesOf(manifest, tree, os): Dependency[]          // throws PartialLock
+serverEnvironment(session: Environment, manifest, facts: Facts, server: string): ServerEnvironment   // { env, names, ungranted, nonDefaults }: one stdio MCP server
 checkRequirements(text: string, locked: boolean): void    // `invalid-requirements` unless every line is a requirement or a comment, as pip reads them; never quotes the line
 ```
+
+`serverEnvironment` takes the environment `composedEnvironment` built (all overlays applied) and leaves it alone, so build that once and call it for each server. `names` are the variables the server's own `env_passthrough` and `env` set: a consumer whose agent starts the server passes those with `env`'s values. An ungranted or unset optional reference is left out; a required one is `unresolved-reference` naming the variable, and that server does not start. A name that is no stdio server of the overlay is `unresolved-reference` naming it. `env` holds secrets: print names only.
 
 A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 

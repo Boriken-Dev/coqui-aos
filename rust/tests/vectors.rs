@@ -84,6 +84,11 @@ fn hooks() {
 }
 
 #[test]
+fn servers() {
+    run("servers.json");
+}
+
+#[test]
 fn knowledge() {
     run("knowledge.json");
 }

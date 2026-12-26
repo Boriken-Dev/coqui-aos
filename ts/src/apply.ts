@@ -49,6 +49,12 @@ function setting(id: NonDefaultId, subject: string): NonDefaultSetting {
   return { id, subject };
 }
 
+/** The settings sorted, each once. */
+function sortedSettings(settings: readonly NonDefaultSetting[]): NonDefaultSetting[] {
+  const unique = new Map(settings.map((item) => [`${item.id}\0${item.subject}`, item] as const));
+  return [...unique.values()].sort((a, b) => compareText(a.id, b.id) || compareText(a.subject, b.subject));
+}
+
 function asMap(value: unknown): Document | undefined {
   return value instanceof Map ? value : undefined;
 }
@@ -89,15 +95,17 @@ function isReference(entry: unknown): boolean {
   return entry instanceof Map && (entry.has("provider") || entry.has("secret"));
 }
 
+/** Applies an `env` mapping and gives the names it set. */
 function applyMapping(
   env: Environment,
   mapping: Document,
   facts: Facts,
   root: string,
   nonDefaults: NonDefaultSetting[],
-): void {
+): string[] {
   const windows = env.windows;
   const before = env.clone();
+  const done: string[] = [];
   for (const [name, given] of mapping) {
     if (!isVariableName(name)) throw new AosError("invalid-reference", name);
     if (isReservedVariable(name)) throw new AosError("reserved-variable", name);
@@ -128,7 +136,9 @@ function applyMapping(
     }
     if (isSensitiveVariable(name)) nonDefaults.push(setting("env-sensitive", name));
     env.set(name, value, secret);
+    done.push(name);
   }
+  return done;
 }
 
 function applyPaths(
@@ -515,8 +525,6 @@ export function effective(manifest: Document, facts: Facts): Effective {
       ungranted.add(referenceName(entry));
     }
   }
-  const unique = new Map<string, NonDefaultSetting>();
-  for (const item of nonDefaults) unique.set(`${item.id}\0${item.subject}`, item);
   return {
     ungranted: sortedUnique(ungranted),
     supported,
@@ -527,7 +535,7 @@ export function effective(manifest: Document, facts: Facts): Effective {
     node,
     dependencies,
     needs: { interpreters: sortedUnique(interpreters), commands: sortedUnique(commands) },
-    nonDefaults: [...unique.values()].sort((a, b) => compareText(a.id, b.id) || compareText(a.subject, b.subject)),
+    nonDefaults: sortedSettings(nonDefaults),
     reports: [...new Map(reports.map((pair) => [`${pair[0]}\0${pair[1]}`, pair] as const)).values()].sort(
       (a, b) => compareText(a[0], b[0]) || compareText(a[1], b[1]),
     ),
@@ -693,4 +701,60 @@ export function processEnvironment(
   const env = sessionEnvironment("session-start", active, base, preEnv, undefined, process === "env-script" ? identity : undefined, []);
   ownVariables(env, own);
   return env;
+}
+
+/**
+ * The environment one stdio MCP server starts with: `env` is all of it, `names` the variables the server's own
+ * `env_passthrough` and `env` set in it (what a consumer hands on when an agent starts the server), `ungranted`
+ * the references not granted, sorted (`secret:<name>` or `<provider>:<key>`), and `nonDefaults` what is reported,
+ * sorted, each once.
+ */
+export type ServerEnvironment = {
+  env: Environment;
+  names: string[];
+  ungranted: string[];
+  nonDefaults: NonDefaultSetting[];
+};
+
+/**
+ * The environment the stdio MCP server named `server` of one overlay starts with.
+ *
+ * `session` is the session's environment once every overlay applied, as `composedEnvironment` builds it, and is left
+ * alone; `manifest` and `facts` are the server's overlay's. Over the session's come the overlay's `AOS_OVERLAY_*`
+ * variables, the granted variables of `env_passthrough` that `facts.hostEnv` holds, which no placeholder may read,
+ * then `env`, whose text is substituted against all of those and never against another entry. The process's own
+ * environment is not read.
+ *
+ * Throws `unresolved-reference` naming the server when the overlay declares no stdio server of that name, and
+ * otherwise what an entry of `env` throws, naming its variable: that server does not start.
+ */
+export function serverEnvironment(session: Environment, manifest: Document, facts: Facts, server: string): ServerEnvironment {
+  const entry = asList(asMap(manifest.get("mcp"))?.get("servers")).find(
+    (item): item is Document => item instanceof Map && item.get("name") === server && item.get("transport") === "stdio",
+  );
+  if (entry === undefined) throw new AosError("unresolved-reference", server);
+  const env = session.clone();
+  ownVariables(env, facts);
+  const host = new Environment(facts.hostEnv, env.windows);
+  const names: string[] = [];
+  const ungranted = new Set<string>();
+  const nonDefaults: NonDefaultSetting[] = [];
+  for (const name of stringsOf(entry, "env_passthrough")) {
+    const value = host.get(name);
+    if (!facts.granted(new Map<string, Value>([["provider", "env"], ["key", name]]))) {
+      ungranted.add(`env:${name}`);
+    } else if (value !== undefined) {
+      env.set(name, value, true);
+      names.push(name);
+      nonDefaults.push(setting("env-passthrough", name));
+    }
+  }
+  const mapping = asMap(entry.get("env")) ?? new Map<string, Value>();
+  for (const reference of mapping.values()) {
+    if (reference instanceof Map && isReference(reference) && !facts.granted(reference)) {
+      ungranted.add(referenceName(reference));
+    }
+  }
+  names.push(...applyMapping(env, mapping, facts, facts.root, nonDefaults));
+  return { env, names: [...new Set(names)], ungranted: sortedUnique(ungranted), nonDefaults: sortedSettings(nonDefaults) };
 }

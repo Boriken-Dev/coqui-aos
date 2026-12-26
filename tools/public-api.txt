@@ -128,7 +128,7 @@ pub fn coqui_aos::vectors::Report::assert_clean(&self)
 pub fn coqui_aos::vectors::Report::is_clean(&self) -> bool
 pub struct coqui_aos::vectors::Runner
 impl coqui_aos::vectors::Runner
-pub const coqui_aos::vectors::Runner::FILES: [&'static str; 16]
+pub const coqui_aos::vectors::Runner::FILES: [&'static str; 17]
 pub fn coqui_aos::vectors::Runner::effective(self, impl core::ops::function::Fn(&coqui_aos::Document, &coqui_aos::Facts) -> core::result::Result<coqui_aos::Effective, coqui_aos::Error> + 'static) -> Self
 pub fn coqui_aos::vectors::Runner::host_non_defaults(self, alloc::vec::Vec<coqui_aos::NonDefaultSetting>) -> Self
 pub fn coqui_aos::vectors::Runner::new(impl core::convert::Into<std::path::PathBuf>) -> Self
@@ -401,9 +401,9 @@ pub coqui_aos::NonDefaultId::EnvScript
 pub coqui_aos::NonDefaultId::EnvSensitive
 pub coqui_aos::NonDefaultId::Hook
 pub coqui_aos::NonDefaultId::Host(&'static str)
-pub coqui_aos::NonDefaultId::PlainTransport
 pub coqui_aos::NonDefaultId::NetworkNotEnforced
 pub coqui_aos::NonDefaultId::NoTimeout
+pub coqui_aos::NonDefaultId::PlainTransport
 pub coqui_aos::NonDefaultId::PrivateSource
 pub coqui_aos::NonDefaultId::ScriptNotRun
 pub coqui_aos::NonDefaultId::SecretRead
@@ -996,6 +996,11 @@ pub coqui_aos::SearchRequest::top: usize
 pub coqui_aos::ServedFile::format: coqui_aos::FileFormat
 pub coqui_aos::ServedFile::rest: &'a str
 pub coqui_aos::ServedFile::text: &'a str
+#[non_exhaustive] pub struct coqui_aos::ServerEnvironment
+pub coqui_aos::ServerEnvironment::env: coqui_aos::Environment
+pub coqui_aos::ServerEnvironment::names: alloc::vec::Vec<alloc::string::String>
+pub coqui_aos::ServerEnvironment::non_defaults: alloc::vec::Vec<coqui_aos::NonDefaultSetting>
+pub coqui_aos::ServerEnvironment::ungranted: alloc::vec::Vec<alloc::string::String>
 #[non_exhaustive] pub struct coqui_aos::Settings
 pub coqui_aos::Settings::catalog_bytes: coqui_aos::Limit
 pub coqui_aos::Settings::context_bytes: coqui_aos::Limit
@@ -1236,6 +1241,7 @@ pub fn coqui_aos::rules_of(&coqui_aos::Document, &coqui_aos::OverlayTree) -> all
 pub fn coqui_aos::search_check(&[coqui_aos::KnowledgeOverlay], &serde_json::value::Value, &serde_json::value::Value, &[coqui_aos::SearchMode], &coqui_aos::KnowledgeSettings, &coqui_aos::CallerFacts, &coqui_aos::Renderers) -> core::result::Result<alloc::vec::Vec<alloc::string::String>, coqui_aos::KnowledgeError>
 pub fn coqui_aos::search_order(&[serde_json::value::Value]) -> alloc::vec::Vec<serde_json::value::Value>
 pub fn coqui_aos::served_texts(&coqui_aos::KnowledgeOverlay, &coqui_aos::KnowledgeSettings, &coqui_aos::CallerFacts, &coqui_aos::Renderers) -> alloc::collections::btree::map::BTreeMap<alloc::string::String, alloc::string::String>
+pub fn coqui_aos::server_environment(&coqui_aos::Environment, &coqui_aos::Document, &coqui_aos::Facts, &str) -> core::result::Result<coqui_aos::ServerEnvironment, coqui_aos::Error>
 pub fn coqui_aos::setup_phase(coqui_aos::Change, core::option::Option<&str>, core::option::Option<&str>) -> core::option::Option<coqui_aos::Phase>
 pub fn coqui_aos::skill_entries(&coqui_aos::Document, &coqui_aos::OverlayTree) -> alloc::vec::Vec<coqui_aos::SkillEntry>
 pub fn coqui_aos::skill_flags(&coqui_aos::Document, &coqui_aos::OverlayTree) -> alloc::vec::Vec<alloc::string::String>

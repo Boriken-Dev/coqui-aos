@@ -27,10 +27,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- TypeScript: printing an `Environment` (`console.log`, `util.inspect`) no longer shows its values, secrets included.
 - `validate` in TypeScript and Dart checks a harness's `delegate` hint, as Rust and Python do.
 
 ### Added
 
+- `server_environment` (`serverEnvironment` in TypeScript and Dart): the environment one stdio MCP server starts with. It
+  takes the session's finished environment (`composed_environment`), the server's overlay's manifest and facts, and
+  the server's name, and gives a `ServerEnvironment`: `env`, the `names` the server's own `env_passthrough` and `env`
+  set (for a consumer that hands them to an agent), the references `ungranted`, and the `non_defaults`. An entry's
+  text never reads a secret, a variable passed through or another entry of the same server. It reads nothing of the
+  process's own environment. The vectors gain `servers.json`.
 - A project's context files, from specification revision af1fa7d, in every language (`context_files`, `contextFiles`):
   `AGENTS.md` and `AGENTS.*.md` in each directory from the project root to the working directory and in its `.agents`
   directory, named by `AGENTS_CONTEXT` and `AGENTS_DIR` (lists in the platform's separator, an invalid entry reported),

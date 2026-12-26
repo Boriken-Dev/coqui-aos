@@ -12,7 +12,8 @@ import type { Document } from "./value.ts";
  */
 export class Environment {
   readonly windows: boolean;
-  private entries = new Map<string, [string, string]>();
+  // Private at run time too, so that printing an environment shows no value.
+  #entries = new Map<string, [string, string]>();
   private secret = new Set<string>();
   private settingsValue: Settings = DEFAULT_SETTINGS;
   /** Variables only a placeholder sees (the overlay's own root, name and state); empty outside an application. */
@@ -31,7 +32,7 @@ export class Environment {
 
   clone(): Environment {
     const copy = new Environment([], this.windows);
-    for (const [key, [name, value]] of this.entries) copy.entries.set(key, [name, value]);
+    for (const [key, [name, value]] of this.#entries) copy.#entries.set(key, [name, value]);
     copy.secret = new Set(this.secret);
     copy.settingsValue = this.settingsValue;
     copy.extra = this.extra.map(([name, value]) => [name, value]);
@@ -45,14 +46,14 @@ export class Environment {
 
   /** The value of a variable, secret or not. */
   get(name: string): string | undefined {
-    return this.entries.get(this.key(name))?.[1];
+    return this.#entries.get(this.key(name))?.[1];
   }
 
   private lookup(name: string): string | undefined {
     const extra = this.extra.find(([key]) => key === name || (this.windows && asciiLower(key) === asciiLower(name)));
     if (extra !== undefined) return extra[1];
     const key = this.key(name);
-    const found = this.entries.get(key);
+    const found = this.#entries.get(key);
     if (found === undefined) return undefined;
     if (this.secret.has(key)) throw new AosError("secret-placeholder", name);
     return found[1];
@@ -61,8 +62,8 @@ export class Environment {
   /** Sets a variable, keeping the name's first spelling; `secret` marks its value as one. */
   set(name: string, value: string, secret: boolean): void {
     const key = this.key(name);
-    const held = this.entries.get(key);
-    if (held === undefined) this.entries.set(key, [name, value]);
+    const held = this.#entries.get(key);
+    if (held === undefined) this.#entries.set(key, [name, value]);
     else held[1] = value;
     if (secret) this.secret.add(key);
     else this.secret.delete(key);
@@ -70,13 +71,13 @@ export class Environment {
 
   unset(name: string): void {
     const key = this.key(name);
-    this.entries.delete(key);
+    this.#entries.delete(key);
     this.secret.delete(key);
   }
 
   /** Every variable, in the order set. */
   values(): ReadonlyArray<readonly [string, string]> {
-    return [...this.entries.values()].map(([name, value]) => [name, value] as const);
+    return [...this.#entries.values()].map(([name, value]) => [name, value] as const);
   }
 
   isSecret(name: string): boolean {

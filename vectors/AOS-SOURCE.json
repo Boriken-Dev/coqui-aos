@@ -18,6 +18,7 @@
     "names.json": "sha256:15eb458747132c15bcba7c75a648bdd654a21f7e1ce4658b02888d80554c52c5",
     "reading.json": "sha256:37113d1e7e92d2d207ba9398662f84fcd2d0324064a6f59b586b82ae12edd471",
     "requirements.json": "sha256:7f5d03bee36458c529df89cfc17bee721ae243a7c822e025b665863f1a772b7b",
+    "servers.json": "sha256:57f0e982807345073fe799feb23c4152c31af49db5bf0d56ec08aa6ef9329e38",
     "skills.json": "sha256:1bb572e5f05f5a131d6e6004a35fad98a08cdd9b0ec9269d9dab6248d5edb3c9",
     "source.json": "sha256:fb531d1cc208fbc75281af95bd800ef7261976c8f625dc041afc3306676d829d",
     "templating.json": "sha256:49c874112ec47bbcebb3a9d1451109992912bd7b64c92c9e8fc3a83aff254c76",

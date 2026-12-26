@@ -119,6 +119,7 @@ The specification's *Project context files*: `AGENTS.md` and `AGENTS.*.md` (the 
 resolve(overlays: dict[str, Document], requested) -> Resolution;  composition_order(overlays, active) -> list[str]   # raise Cycle
 compose(overlays, requested, trees) -> Composition;  composed_environment(...) -> ComposedEnvironment   # env or error, hook reports
 hook_order(overlays, requested, has, scopes=()) -> list[(HookScope, str)];  hook_environment(event, active, base, pre_env, identity=None, earlier=()) -> Environment;  process_environment(process, active, base, pre_env, identity) -> Environment
+server_environment(session: Environment, manifest, facts, server: str) -> ServerEnvironment(env, names, ungranted, non_defaults)   # one stdio MCP server of the overlay
 effective(manifest: Document, facts: Facts) -> Effective;  Facts(os, root, identity, state, pinned, base_env, host_env, grants, secrets, ..., gate_env_scripts, digest, allowed)
 Environment(base, windows) -> get / set(name, value, secret) / unset / values() / is_secret;  apply_overlay(env, manifest, facts, non_defaults, reports=None)
 substitute(text, lookup) -> str;  substitute_with(text, lookup, settings)
@@ -128,6 +129,8 @@ check_requirements(text, locked)   # `invalid-requirements` unless every line is
 SetupRecord(digest, phase).to_dict() -> {"digest", "phase"};  SetupRecord.from_dict(data) -> SetupRecord (ValueError for anything else);  Phase.named(word) -> Phase | None;
 setup_phase(change, recorded, digest) -> Phase | None;  preparation(...) -> Preparation;  environments(overlays, active, trees, os, removed) -> Environments
 ```
+
+`server_environment` takes the environment `composed_environment` built (all overlays applied) and leaves it alone, so build that once and call it for each server. `names` are the variables the server's own `env_passthrough` and `env` set: a consumer whose agent starts the server passes those with `env`'s values. An ungranted or unset optional reference is left out; a required one is `unresolved-reference` naming the variable, and that server does not start. A name that is no stdio server of the overlay is `unresolved-reference` naming it. `env` holds secrets: print names only.
 
 A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 

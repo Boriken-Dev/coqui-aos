@@ -33,6 +33,17 @@ class NonDefaultSetting {
 NonDefaultSetting _setting(String id, String subject) =>
     NonDefaultSetting(id, subject);
 
+/// The [settings] sorted, each once.
+List<NonDefaultSetting> _sortedSettings(List<NonDefaultSetting> settings) {
+  final unique = {
+    for (final item in settings) '${item.id}\u0000${item.subject}': item,
+  };
+  return unique.values.toList()..sort((a, b) {
+    final byId = compareText(a.id, b.id);
+    return byId != 0 ? byId : compareText(a.subject, b.subject);
+  });
+}
+
 Document? _mapOf(Object? value) => value is Map<String, Object> ? value : null;
 
 List<Object> _listOf(Object? value) => value is List<Object> ? value : const [];
@@ -76,7 +87,8 @@ bool _isReference(Object? entry) =>
     entry is Map<String, Object> &&
     (entry.containsKey('provider') || entry.containsKey('secret'));
 
-void _applyMapping(
+/// Applies an `env` mapping and gives the names it set.
+List<String> _applyMapping(
   Environment env,
   Document mapping,
   Facts facts,
@@ -85,6 +97,7 @@ void _applyMapping(
 ) {
   final windows = env.windows;
   final before = env.clone();
+  final done = <String>[];
   for (final MapEntry(key: name, value: given) in mapping.entries) {
     if (!isVariableName(name)) throw AosError('invalid-reference', name);
     if (isReservedVariable(name)) throw AosError('reserved-variable', name);
@@ -124,7 +137,9 @@ void _applyMapping(
       nonDefaults.add(_setting('env-sensitive', name));
     }
     env.set(name, value, secret);
+    done.add(name);
   }
+  return done;
 }
 
 class _PathGroup {
@@ -684,15 +699,6 @@ Effective effective(Document manifest, Facts facts) {
       ungranted.add(_referenceName(entry));
     }
   }
-  final unique = <String, NonDefaultSetting>{};
-  for (final item in nonDefaults) {
-    unique['${item.id}\u0000${item.subject}'] = item;
-  }
-  final sorted = unique.values.toList()
-    ..sort((a, b) {
-      final byId = compareText(a.id, b.id);
-      return byId != 0 ? byId : compareText(a.subject, b.subject);
-    });
   return Effective(
     ungranted: _sortedUnique(ungranted),
     supported: supported,
@@ -706,7 +712,7 @@ Effective effective(Document manifest, Facts facts) {
       interpreters: _sortedUnique(needed),
       commands: _sortedUnique(commands),
     ),
-    nonDefaults: sorted,
+    nonDefaults: _sortedSettings(nonDefaults),
     reports: [...reports.toSet()]
       ..sort((a, b) {
         final byId = compareText(a.$1, b.$1);
@@ -947,4 +953,91 @@ Environment processEnvironment(
   );
   _ownVariables(env, own);
   return env;
+}
+
+/// The environment one stdio MCP server starts with.
+class ServerEnvironment {
+  /// What [serverEnvironment] found.
+  const ServerEnvironment(
+    this.env,
+    this.names,
+    this.ungranted,
+    this.nonDefaults,
+  );
+
+  /// All of the environment.
+  final Environment env;
+
+  /// The variables the server's own `env_passthrough` and `env` set in [env]: what a consumer
+  /// hands on when an agent starts the server.
+  final List<String> names;
+
+  /// The references not granted, sorted: `secret:<name>` or `<provider>:<key>`.
+  final List<String> ungranted;
+
+  /// What is reported, sorted, each once.
+  final List<NonDefaultSetting> nonDefaults;
+}
+
+/// The environment the stdio MCP server named [server] of one overlay starts with.
+///
+/// [session] is the session's environment once every overlay applied, as [composedEnvironment]
+/// builds it, and is left alone; [manifest] and [facts] are the server's overlay's. Over the
+/// session's come the overlay's `AOS_OVERLAY_*` variables, the granted variables of
+/// `env_passthrough` that [Facts.hostEnv] holds, which no placeholder may read, then `env`, whose
+/// text is substituted against all of those and never against another entry. The process's own
+/// environment is not read.
+///
+/// Throws `unresolved-reference` naming the server when the overlay declares no stdio server of
+/// that name, and otherwise what an entry of `env` throws, naming its variable: that server does
+/// not start.
+ServerEnvironment serverEnvironment(
+  Environment session,
+  Document manifest,
+  Facts facts,
+  String server,
+) {
+  Document? entry;
+  for (final item in _listOf(_mapOf(manifest['mcp'])?['servers'])) {
+    if (item is Map<String, Object> &&
+        item['name'] == server &&
+        item['transport'] == 'stdio') {
+      entry = item;
+      break;
+    }
+  }
+  if (entry == null) throw AosError('unresolved-reference', server);
+  final env = session.clone();
+  _ownVariables(env, facts);
+  final host = Environment([
+    for (final each in facts.hostEnv.entries) (each.key, each.value),
+  ], env.windows);
+  final names = <String>{};
+  final ungranted = <String>{};
+  final nonDefaults = <NonDefaultSetting>[];
+  for (final name in _stringsOf(entry, 'env_passthrough')) {
+    final value = host.get(name);
+    if (!facts.granted({'provider': 'env', 'key': name})) {
+      ungranted.add('env:$name');
+    } else if (value != null) {
+      env.set(name, value, true);
+      names.add(name);
+      nonDefaults.add(_setting('env-passthrough', name));
+    }
+  }
+  final mapping = _mapOf(entry['env']) ?? const <String, Object>{};
+  for (final reference in mapping.values) {
+    if (reference is Map<String, Object> &&
+        _isReference(reference) &&
+        !facts.granted(reference)) {
+      ungranted.add(_referenceName(reference));
+    }
+  }
+  names.addAll(_applyMapping(env, mapping, facts, facts.root, nonDefaults));
+  return ServerEnvironment(
+    env,
+    names.toList(),
+    _sortedUnique(ungranted),
+    _sortedSettings(nonDefaults),
+  );
 }

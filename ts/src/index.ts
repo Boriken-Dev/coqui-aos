@@ -17,7 +17,7 @@ export { DEFAULT_KEYS, INTERPRETERS, defaultOn, defaultPaths, pathsOf, rulesOf, 
 export { checkRequirements } from "./requirements.ts";
 export * from "./compose.ts";
 export { Environment, Facts, type FactsFields } from "./environment.ts";
-export { readDotenv, effective, composedEnvironment, hookEnvironment, processEnvironment, hostSetting, type EnvSet, type OverlayProcess, type NonDefaultSetting, type ScriptRun, type SetupRun, type Needs, type Effective, type ComposedEnvironment } from "./apply.ts";
+export { readDotenv, effective, composedEnvironment, hookEnvironment, processEnvironment, serverEnvironment, hostSetting, type EnvSet, type OverlayProcess, type NonDefaultSetting, type ScriptRun, type SetupRun, type Needs, type Effective, type ComposedEnvironment, type ServerEnvironment } from "./apply.ts";
 export * from "./prepare.ts";
 export * from "./subst.ts";
 export * from "./template.ts";

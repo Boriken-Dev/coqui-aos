@@ -39,9 +39,9 @@ pub mod vectors;
 
 pub use apply::{
     Change, ComposedEnvironment, Effective, Environment, Facts, Needs, NonDefaultSetting, Phase,
-    Preparation, ScriptCall, ScriptFailure, ScriptReport, ScriptResult, ScriptRun, SetupRecord,
-    SetupRun, composed_environment, composed_environment_running, effective, preparation,
-    read_dotenv, setup_phase,
+    Preparation, ScriptCall, ScriptFailure, ScriptReport, ScriptResult, ScriptRun,
+    ServerEnvironment, SetupRecord, SetupRun, composed_environment, composed_environment_running,
+    effective, preparation, read_dotenv, server_environment, setup_phase,
 };
 pub use catalog::{
     Catalog, CatalogEntry, CatalogForm, CatalogSection, EntryRefusal, Icon, IconFormat,
