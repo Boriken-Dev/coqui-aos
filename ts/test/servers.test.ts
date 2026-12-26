@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { inspect } from "node:util";
 import { test } from "node:test";
-import { composedEnvironment, serverEnvironment } from "../src/apply.ts";
+import { composedEnvironment, effective, serverEnvironment } from "../src/apply.ts";
 import { compositionOrder, resolve } from "../src/compose.ts";
 import { Environment, Facts } from "../src/environment.ts";
 import { AosError } from "../src/error.ts";
@@ -118,4 +118,19 @@ test("an error names the variable and holds no secret", () => {
     );
   }
   delete process.env["AOS_TEST_NOT_GIVEN"];
+});
+
+test("an env entry that leaves the overlay is refused", () => {
+  for (const [env, subject] of [
+    [{ X: { path: "../x" } }, "../x"],
+    [{ X: { path: "/etc/x" } }, "/etc/x"],
+    [{ "A=B": "x" }, "A=B"],
+  ] as const) {
+    for (const run of [
+      () => effective(fromPlain({ env }) as Document, facts),
+      () => serverEnvironment(new Environment(), manifest({ env }), facts, "docs"),
+    ]) {
+      assert.throws(run, (error: AosError) => error.class === "invalid-reference" && error.subject === subject);
+    }
+  }
 });

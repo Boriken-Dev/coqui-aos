@@ -389,6 +389,9 @@ fn apply_mapping(
     let before = env.clone();
     let mut done = Vec::new();
     for (name, entry) in mapping {
+        if !is_variable_name(name) {
+            return Err(Error::new(Class::InvalidReference, name.as_str()));
+        }
         if is_reserved_variable(name) {
             return Err(Error::new(Class::ReservedVariable, name));
         }
@@ -409,6 +412,9 @@ fn apply_mapping(
             // Mapping order carries no meaning, so no entry sees another of the same mapping.
             before.substitute(text, name)?
         } else if let Some(path) = entry.get("path").and_then(Data::as_str) {
+            if !valid_relative_path(path) {
+                return Err(Error::new(Class::InvalidReference, path));
+            }
             resolve_path(root, path, windows)
         } else {
             let Some(value) = facts.secret(&entry)? else {

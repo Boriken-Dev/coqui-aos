@@ -1,6 +1,8 @@
 //! The environment one MCP server starts with, past what `servers.json` holds.
 
-use coqui_aos::{Class, Document, Environment, Facts, NonDefaultId, server_environment};
+use coqui_aos::{
+    Class, Document, Environment, Facts, NonDefaultId, OverlayTree, effective, server_environment,
+};
 use serde_json::{Value, json};
 
 fn manifest(more: &Value) -> Document {
@@ -102,5 +104,31 @@ fn an_error_names_the_variable_and_holds_no_secret() {
             .expect_err("refused");
         assert_eq!(error.subject, "MODE");
         assert!(!format!("{error:?} {error}").contains("s3cret"));
+    }
+}
+
+#[test]
+fn an_env_entry_that_leaves_the_overlay_is_refused() {
+    for (env, subject) in [
+        (json!({"X": {"path": "../x"}}), "../x"),
+        (json!({"X": {"path": "/etc/x"}}), "/etc/x"),
+        (json!({"A=B": "x"}), "A=B"),
+    ] {
+        let mut facts = facts();
+        facts.tree = OverlayTree::default();
+        let own = effective(&document(&json!({"env": env})), &facts).expect_err("refused");
+        let served = server_environment(
+            &Environment::default(),
+            &manifest(&json!({"env": env})),
+            &facts,
+            "docs",
+        )
+        .expect_err("refused");
+        for error in [own, served] {
+            assert_eq!(
+                (error.class, error.subject.as_str()),
+                (Class::InvalidReference, subject)
+            );
+        }
     }
 }

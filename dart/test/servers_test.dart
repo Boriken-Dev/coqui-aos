@@ -164,4 +164,41 @@ void main() {
       );
     }
   });
+
+  test('an env entry that leaves the overlay is refused', () {
+    for (final (env, subject) in [
+      (
+        <String, Object>{
+          'X': <String, Object>{'path': '../x'},
+        },
+        '../x',
+      ),
+      (
+        <String, Object>{
+          'X': <String, Object>{'path': '/etc/x'},
+        },
+        '/etc/x',
+      ),
+      (<String, Object>{'A=B': 'x'}, 'A=B'),
+    ]) {
+      for (final run in [
+        () => effective({'env': env}, facts),
+        () => serverEnvironment(
+          Environment(),
+          manifest({'env': env}),
+          facts,
+          'docs',
+        ),
+      ]) {
+        expect(
+          run,
+          throwsA(
+            isA<AosError>()
+                .having((e) => e.errorClass, 'class', 'invalid-reference')
+                .having((e) => e.subject, 'subject', subject),
+          ),
+        );
+      }
+    }
+  });
 }

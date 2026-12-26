@@ -15,6 +15,7 @@ from coqui_aos import (
     OverlayTree,
     composed_environment,
     composition_order,
+    effective,
     resolve,
     server_environment,
 )
@@ -121,3 +122,17 @@ def test_an_error_names_the_variable_and_holds_no_secret(monkeypatch):
             )
         assert raised.value.subject == "MODE"
         assert "s3cret" not in repr(raised.value) + str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "env, subject",
+    [({"X": {"path": "../x"}}, "../x"), ({"X": {"path": "/etc/x"}}, "/etc/x"), ({"A=B": "x"}, "A=B")],
+)
+def test_an_env_entry_that_leaves_the_overlay_is_refused(env, subject):
+    for run in (
+        lambda: effective({"env": env}, FACTS),
+        lambda: server_environment(Environment(), manifest(env=env), FACTS, "docs"),
+    ):
+        with pytest.raises(Error) as raised:
+            run()
+        assert (raised.value.class_.value, raised.value.subject) == ("invalid-reference", subject)
