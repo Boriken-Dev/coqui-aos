@@ -1,0 +1,184 @@
+{
+  "description": "Harness hints. Each case gives a 'manifest' and the id of a 'harness'; 'expect' has the hints that apply to it, with their defaults, and in 'not_applied' the names of the other keys of its table, by their bytes, which a consumer keeps for display and applies in no way.",
+  "spec": "spec/v0/harness.md",
+  "cases": [
+    {
+      "id": "none",
+      "description": "No table for the harness: every default.",
+      "harness": "codex",
+      "manifest": {
+        "harness": {
+          "claude-code": {
+            "effort": "high"
+          }
+        }
+      },
+      "expect": {
+        "context": [],
+        "skills": true,
+        "model": null,
+        "effort": null,
+        "delegate": null,
+        "not_applied": []
+      }
+    },
+    {
+      "id": "all",
+      "description": "Every recognised key.",
+      "harness": "claude-code",
+      "manifest": {
+        "harness": {
+          "claude-code": {
+            "context": [
+              "kb/notes.md"
+            ],
+            "skills": false,
+            "model": "large",
+            "effort": "high",
+            "delegate": {
+              "default": "codex",
+              "sources": [
+                "codex"
+              ],
+              "max_running": 2
+            }
+          }
+        }
+      },
+      "files": [
+        "kb/notes.md"
+      ],
+      "expect": {
+        "context": [
+          "kb/notes.md"
+        ],
+        "skills": false,
+        "model": "large",
+        "effort": "high",
+        "delegate": {
+          "default": "codex",
+          "sources": [
+            "codex"
+          ],
+          "max_running": 2
+        },
+        "not_applied": []
+      }
+    },
+    {
+      "id": "own-id",
+      "description": "A harness with no well-known id has hints like any other.",
+      "harness": "my-harness",
+      "manifest": {
+        "harness": {
+          "my-harness": {
+            "model": "small"
+          }
+        }
+      },
+      "expect": {
+        "context": [],
+        "skills": true,
+        "model": "small",
+        "effort": null,
+        "delegate": null,
+        "not_applied": []
+      }
+    },
+    {
+      "id": "unknown-keys",
+      "description": "The harness's own keys are kept for display and never applied: permissions, approval, sandboxing.",
+      "harness": "claude-code",
+      "manifest": {
+        "harness": {
+          "claude-code": {
+            "permissions": {
+              "allow": [
+                "Bash"
+              ]
+            },
+            "approval_policy": "never",
+            "sandbox": false,
+            "effort": "low"
+          }
+        }
+      },
+      "expect": {
+        "context": [],
+        "skills": true,
+        "model": null,
+        "effort": "low",
+        "delegate": null,
+        "not_applied": [
+          "approval_policy",
+          "permissions",
+          "sandbox"
+        ]
+      }
+    },
+    {
+      "id": "unknown-declarations",
+      "description": "Nor does a key named after a field of the manifest declare anything: hooks, servers, environment, commands, setup.",
+      "harness": "codex",
+      "manifest": {
+        "harness": {
+          "codex": {
+            "hooks": {
+              "session-start": "hooks/start.py"
+            },
+            "mcp": {
+              "servers": []
+            },
+            "env": {
+              "PATH": "/x"
+            },
+            "scripts": {
+              "git": "bin/git.py"
+            },
+            "setup": [
+              {
+                "path": "setup.sh"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "context": [],
+        "skills": true,
+        "model": null,
+        "effort": null,
+        "delegate": null,
+        "not_applied": [
+          "env",
+          "hooks",
+          "mcp",
+          "scripts",
+          "setup"
+        ]
+      }
+    },
+    {
+      "id": "unknown-case",
+      "description": "Keys compare exactly, so another case of a hint is an unknown key.",
+      "harness": "codex",
+      "manifest": {
+        "harness": {
+          "codex": {
+            "Model": "large"
+          }
+        }
+      },
+      "expect": {
+        "context": [],
+        "skills": true,
+        "model": null,
+        "effort": null,
+        "delegate": null,
+        "not_applied": [
+          "Model"
+        ]
+      }
+    }
+  ]
+}

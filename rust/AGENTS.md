@@ -156,7 +156,7 @@ pub fn Source::parse(text: &str) -> Result<Source, Error>   // [git+]<location>[
 pub fn Source::shown(&self) -> String              // no user information or query; Debug shows the same
 pub fn Source::is_local / holds_credentials / is_web_url(&self) -> bool
 pub struct Digest(..)                              // Copy, Ord, Display `sha256:<hex>`, FromStr, Digest::of(bytes), Digest::parse(text)
-pub fn digest_entries<'a, I>(entries: I) -> Result<TreeDigest, Error>   // I: (Vec<&[u8]> components, &TreeEntry); order does not matter; a path twice is `duplicate-member`
+pub fn digest_entries<'a, I>(entries: I) -> Result<TreeDigest, Error>   // I: (Vec<&[u8]> components, &TreeEntry); order does not matter; a path twice is `duplicate-member`; an entry of any kind that leaves the root is `invalid-name`, so give it an archive's directories too
 pub fn tree_digest(files: &dyn FileSystem, root: &Path, settings: &Settings) -> Result<TreeDigest, Error>
 pub fn read_tree(files: &dyn FileSystem, root: &Path, settings: &Settings) -> Result<(OverlayTree, TreeDigest), Error>   // every member's bytes and the digest of one walk
 pub enum TreeEntry { File(Vec<u8>), Directory, Symlink, Special }
@@ -289,7 +289,7 @@ Running a hook is the caller's: it builds a `HookRun` (`HookRun::new(source, std
 
 ```rust
 pub struct vectors::Runner;   pub struct vectors::Report { pub file: String, pub passed: usize, pub skipped: Vec<String>, pub failed: Vec<String> }
-pub const Runner::FILES: [&str; 17]
+pub const Runner::FILES: [&str; 20]
 pub fn Runner::new(dir: impl Into<PathBuf>) -> Runner       // the specification's tests/vectors/ or a copy
 pub fn Runner::skip(self, f: impl Fn(&str /*file*/, &Value /*case*/) -> Option<&'static str /*reason*/>) -> Runner
 pub fn Runner::effective(self, f: impl Fn(&Document, &Facts) -> Result<Effective, Error>) -> Runner   // a host's wrapper of `effective`
@@ -298,7 +298,7 @@ pub fn Runner::run_file(&self, file: &str) -> Option<Report>;  Runner::run_all(&
 pub fn Report::is_clean(&self) -> bool;  Report::assert_clean(&self)   // panics naming each failing case
 ```
 
-`Runner` runs every case of the vector files in a directory the caller names against this crate and reports; nothing is read but those files. `unrun` lists the `.json` files there that have no runner here (a specification change nothing checks yet). A setting the wrapper adds that `host_non_defaults` does not name fails the `effective.json` cases, so a host cannot add a non-default unnamed.
+`Runner` runs every case of the vector files in a directory the caller names against this crate and reports; nothing is read but those files. `Report::skipped` also holds the cases that ask for an answer this crate has no function for. `unrun` lists the `.json` files there that have no runner here (a specification change nothing checks yet). A setting the wrapper adds that `host_non_defaults` does not name fails the `effective.json` cases, so a host cannot add a non-default unnamed.
 
 ## Gotchas
 

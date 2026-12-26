@@ -53,6 +53,81 @@ void main() {
     }
   });
 
+  runFile(
+    'archive.json',
+    (item) {
+      final entries = <(List<Object>, TreeEntry)>[];
+      for (final member in arr(item['members'])) {
+        final row = obj(member);
+        final type = row['type'] is String ? str(row['type']) : 'file';
+        var name = str(row['name']);
+        if (type == 'dir' && name.endsWith('/')) {
+          name = name.substring(0, name.length - 1);
+        }
+        final TreeEntry kind = switch (type) {
+          'dir' => const DirectoryEntry(),
+          'symlink' || 'hardlink' => const SymlinkEntry(),
+          'special' => const SpecialEntry(),
+          _ => FileEntry(encodeUtf8(str(row['text']))),
+        };
+        entries.add((name.split('/'), kind));
+      }
+      final expect = obj(item['expect']);
+      try {
+        final tree = digestEntries(entries);
+        same(
+          show({
+            'digest': tree.digest.toString(),
+            'lines': tree.lines().map(utf8.decode).toList(),
+          }),
+          show({'digest': expect['digest'], 'lines': expect['lines']}),
+        );
+      } on AosError catch (error) {
+        same(error.errorClass, expect['error'], error.message);
+      }
+    },
+    skip: (item) => obj(item['expect'])['error'] == 'name-mismatch'
+        ? "no function compares the two names an archive's format holds"
+        : null,
+  );
+
+  test('an entry of any kind that leaves the root is refused', () {
+    for (final name in const [
+      '../evil',
+      '..',
+      '.',
+      'a//b',
+      'a/../../b',
+      '/etc',
+      'C:/evil',
+      'C:',
+      r'..\evil',
+      '.git/../../evil',
+    ]) {
+      for (final kind in [
+        const DirectoryEntry(),
+        const SymlinkEntry(),
+        FileEntry(encodeUtf8('x')),
+      ]) {
+        expect(
+          () => digestEntries([(name.split('/'), kind)]),
+          throwsA(
+            isA<AosError>()
+                .having((e) => e.errorClass, 'class', 'invalid-name')
+                .having((e) => e.subject, 'subject', name),
+          ),
+        );
+      }
+    }
+    final inside = digestEntries([
+      (['a', 'b'], const DirectoryEntry()),
+      (['..a', 'b.'], const DirectoryEntry()),
+      (['.git', 'config'], FileEntry(encodeUtf8('x'))),
+      ([], const DirectoryEntry()),
+    ]);
+    expect(inside.files, isEmpty);
+  });
+
   test('a digest read back is the same whatever its case', () {
     final digest = Digest.of(encodeUtf8('x'));
     final upper = 'sha256:${digest.toString().substring(7).toUpperCase()}';

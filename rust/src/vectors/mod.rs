@@ -36,7 +36,8 @@ pub struct Report {
     pub file: String,
     /// Cases that passed.
     pub passed: usize,
-    /// `<id>: <reason>` of each case the runner was told to skip.
+    /// `<id>: <reason>` of each case the runner was told to skip, or that asks for an answer this
+    /// crate has no function for.
     pub skipped: Vec<String>,
     /// `<id>: <what differed>` of each case that failed.
     pub failed: Vec<String>,
@@ -86,13 +87,16 @@ impl fmt::Debug for Runner {
 
 impl Runner {
     /// The vector files this crate runs.
-    pub const FILES: [&'static str; 17] = [
+    pub const FILES: [&'static str; 20] = [
+        "archive.json",
         "catalog.json",
+        "commands.json",
         "compose.json",
         "context.json",
         "digest.json",
         "effective.json",
         "front_matter.json",
+        "harness.json",
         "hooks.json",
         "knowledge.json",
         "knowledge_search.json",
@@ -178,6 +182,9 @@ impl Runner {
     #[must_use]
     pub fn run_file(&self, file: &str) -> Option<Report> {
         Some(match file {
+            "archive.json" => reading::archive(self),
+            "commands.json" => reading::commands(self),
+            "harness.json" => reading::harness(self),
             "catalog.json" => catalog::catalogs_and_icons(self),
             "compose.json" => reading::compose_vectors(self),
             "context.json" => context::context(self),
@@ -240,6 +247,16 @@ impl Runner {
 
     /// Runs `check` on every case of `file`, collecting the failures.
     pub(crate) fn each(&self, file: &str, check: impl Fn(&Value) -> Result<(), String>) -> Report {
+        self.each_answered(file, |case| check(case).map(|()| None))
+    }
+
+    /// As [`Runner::each`], for a file some of whose answers this crate has no function for: `check`
+    /// gives the reason such a case counts as skipped.
+    pub(crate) fn each_answered(
+        &self,
+        file: &str,
+        check: impl Fn(&Value) -> Result<Option<&'static str>, String>,
+    ) -> Report {
         let mut report = Report {
             file: file.to_owned(),
             ..Report::default()
@@ -251,7 +268,8 @@ impl Runner {
                 continue;
             }
             match check(&case) {
-                Ok(()) => report.passed += 1,
+                Ok(None) => report.passed += 1,
+                Ok(Some(reason)) => report.skipped.push(format!("{id}: {reason}")),
                 Err(why) => report.failed.push(format!("{id}: {why}")),
             }
         }

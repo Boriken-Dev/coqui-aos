@@ -83,7 +83,7 @@ String skillText(Uint8List data, Map<String, String> values, Settings settings) 
 bool validOverlayName(String), String normalizeName(String), rootVariable, stateVariable, bool validRelativePath, isVariableName, isReservedVariable, isSensitiveVariable
 class Source { final String kind; location; reference; path;  factory Source.parse(String text);  shown(); toString(); isLocal(); holdsCredentials(); isWebUrl() }
 class Digest { factory Digest.of(Uint8List); factory Digest.parse(String); equals(Digest); toString() }     // `sha256:<64 hex>`
-TreeDigest digestEntries(Iterable<(List<Object>, TreeEntry)> entries)   // order does not matter; a path twice is `duplicate-member`
+TreeDigest digestEntries(Iterable<(List<Object>, TreeEntry)> entries)   // order does not matter; a path twice is `duplicate-member`; an entry of any kind that leaves the root is `invalid-name`, so give it an archive's directories too
 Future<TreeDigest> treeDigest(FileSystem files, String root, Settings settings)
 Future<({OverlayTree tree, TreeDigest digest})> readTree(FileSystem files, String root, Settings settings)
 sealed class TreeEntry { FileEntry(bytes), DirectoryEntry(), SymlinkEntry(), SpecialEntry() }

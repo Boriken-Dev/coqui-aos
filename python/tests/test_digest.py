@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import PurePath
 
 import pytest
-from support import bytes_of, cases, decode, ids
+from support import NO_NAME_PAIR, bytes_of, cases, decode, ids, no_api
 
 from coqui_aos import (
     Class,
@@ -22,6 +22,7 @@ from coqui_aos import (
 )
 
 DIGESTS = cases("digest.json")
+ARCHIVE = cases("archive.json")
 
 
 def entry_of(item):
@@ -227,3 +228,47 @@ def test_the_default_filesystem_refuses_a_link_member(tmp_path):
     with pytest.raises(Error) as raised:
         tree_digest(PathFS(), tmp_path)
     assert raised.value.class_ is Class.SYMLINK
+
+
+def member_entries(case):
+    for item in case["members"]:
+        kind, name = item.get("type", "file"), item["name"]
+        if kind == "dir":
+            entry, name = TreeEntry.directory(), name.rstrip("/")
+        elif kind in ("symlink", "hardlink"):
+            entry = TreeEntry.symlink()
+        elif kind == "special":
+            entry = TreeEntry.special()
+        else:
+            entry = TreeEntry.file(item["text"].encode("utf-8"))
+        yield name.encode("utf-8").split(b"/"), entry
+
+
+@pytest.mark.parametrize("case", ARCHIVE, ids=ids(ARCHIVE))
+def test_archive(case):
+    expect = case["expect"]
+    if expect.get("error") == "name-mismatch":
+        no_api(NO_NAME_PAIR)
+    try:
+        tree = digest_entries(member_entries(case))
+        got = {"digest": str(tree.digest), "lines": [line.decode("utf-8") for line in tree.lines()]}
+    except Error as error:
+        got = {"error": error.class_.value}
+    assert got == expect
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["../evil", "..", ".", "a//b", "a/../../b", "/etc", "C:/evil", "C:", "..\\evil", ".git/../../evil"],
+)
+@pytest.mark.parametrize("entry", [TreeEntry.directory(), TreeEntry.file(b"x"), TreeEntry.symlink()])
+def test_an_entry_of_any_kind_that_leaves_the_root_is_refused(name, entry):
+    with pytest.raises(Error) as raised:
+        digest_entries([(name.encode().split(b"/"), entry)])
+    assert (raised.value.class_, raised.value.subject) == (Class.INVALID_NAME, name)
+
+
+def test_a_directory_or_an_excluded_entry_inside_the_root_is_skipped():
+    inside = [([b"a", b"b"], TreeEntry.directory()), ([b"..a", b"b."], TreeEntry.directory())]
+    inside += [([b".git", b"config"], TreeEntry.file(b"x")), ([], TreeEntry.directory())]
+    assert digest_entries(inside).files == {}

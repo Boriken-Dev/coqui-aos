@@ -190,8 +190,23 @@ void _checkCase(Map<String, Digest> files) {
   }
 }
 
+final RegExp _drive = RegExp('^[A-Za-z]:');
+final RegExp _separators = RegExp(r'[/\\]');
+
+/// Whether unpacking an entry could write outside the folder: a part that is empty, `.` or `..`,
+/// or a drive. A backslash separates too, as it does on Windows.
+bool _leavesRoot(List<Uint8List> components) {
+  final path = _shown(components);
+  return components.isNotEmpty &&
+      (_drive.hasMatch(path) ||
+          path
+              .split(_separators)
+              .any((part) => const ['', '.', '..'].contains(part)));
+}
+
 /// The digest of entries given as path components (a `Uint8List` or a `String` each) and what
-/// each is, in any order. A directory and an excluded name are skipped; a symlink is `symlink`,
+/// each is, in any order. An entry of any kind whose path leaves the root (`..`, `.`, an empty
+/// part, a drive) is `invalid-name`; past that, a directory and an excluded name are skipped; a symlink is `symlink`,
 /// anything else but a file `special-file`; a path twice is `duplicate-member`.
 TreeDigest digestEntries(Iterable<(List<Object>, TreeEntry)> entries) {
   final files = <String, Digest>{};
@@ -201,6 +216,9 @@ TreeDigest digestEntries(Iterable<(List<Object>, TreeEntry)> entries) {
         part is String ? encodeUtf8(part) : part as Uint8List,
     ];
     final directory = entry is DirectoryEntry;
+    if (_leavesRoot(components)) {
+      throw _refused('invalid-name', _shown(components));
+    }
     if (directory || _excluded(components, directory)) continue;
     if (entry is SymlinkEntry) throw _refused('symlink', _shown(components));
     if (entry is! FileEntry) throw _refused('special-file', _shown(components));

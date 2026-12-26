@@ -11,6 +11,11 @@ fn vectors() -> PathBuf {
 }
 
 fn run(file: &str) {
+    run_skipping(file, 0);
+}
+
+/// `unanswered` is how many cases ask for an answer the crate has no function for.
+fn run_skipping(file: &str, unanswered: usize) {
     let report = Runner::new(vectors()).run_file(file).expect("a known file");
     eprintln!(
         "{file}: {} passed, {} skipped, {} failed",
@@ -18,8 +23,8 @@ fn run(file: &str) {
         report.skipped.len(),
         report.failed.len()
     );
-    assert!(report.skipped.is_empty());
-    assert!(report.passed > 0);
+    assert_eq!(report.skipped.len(), unanswered);
+    assert!(report.passed + unanswered > 0);
     report.assert_clean();
 }
 
@@ -81,6 +86,21 @@ fn front_matter() {
 #[test]
 fn hooks() {
     run("hooks.json");
+}
+
+#[test]
+fn archive() {
+    run_skipping("archive.json", 2);
+}
+
+#[test]
+fn harness() {
+    run_skipping("harness.json", 6);
+}
+
+#[test]
+fn commands() {
+    run_skipping("commands.json", 11);
 }
 
 #[test]

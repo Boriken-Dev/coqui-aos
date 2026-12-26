@@ -7,8 +7,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use coqui_aos::{
-    FileKind, FileSystem, Limit, Metadata, OverlayTree, Settings, StdFs, default_paths,
-    read_document, read_tree, rules_of, tree_digest,
+    Class, FileKind, FileSystem, Limit, Metadata, OverlayTree, Settings, StdFs, TreeEntry,
+    default_paths, digest_entries, read_document, read_tree, rules_of, tree_digest,
 };
 
 fn write(root: &Path, files: &[(&str, &str)]) {
@@ -256,4 +256,43 @@ fn a_tree_limit_refusal_carries_the_setting_it_passed() {
     }
     let fits = tree_digest(&StdFs, root.path(), &Settings::default()).expect("a digest");
     assert!(!fits.files.is_empty());
+}
+
+#[test]
+fn an_entry_of_any_kind_that_leaves_the_root_is_refused() {
+    let kinds = [
+        TreeEntry::Directory,
+        TreeEntry::Symlink,
+        TreeEntry::File(b"x".to_vec()),
+    ];
+    for name in [
+        "../evil",
+        "..",
+        ".",
+        "a//b",
+        "a/../../b",
+        "/etc",
+        "C:/evil",
+        "C:",
+        r"..\evil",
+        ".git/../../evil",
+    ] {
+        for kind in &kinds {
+            let entry = (name.split('/').map(str::as_bytes).collect(), kind);
+            let error = digest_entries([entry]).expect_err(name);
+            assert_eq!(
+                (error.class, error.subject.as_str()),
+                (Class::InvalidName, name)
+            );
+        }
+    }
+    let file = TreeEntry::File(b"x".to_vec());
+    let inside = digest_entries([
+        (vec![b"a".as_slice(), b"b"], &kinds[0]),
+        (vec![b"..a".as_slice(), b"b."], &kinds[0]),
+        (vec![b".git".as_slice(), b"config"], &file),
+        (vec![], &kinds[0]),
+    ])
+    .expect("a tree");
+    assert!(inside.files.is_empty());
 }

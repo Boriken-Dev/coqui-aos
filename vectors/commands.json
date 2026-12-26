@@ -1,0 +1,540 @@
+{
+  "description": "The commands 'scripts' exposes. Each case gives the 'overlays' by identity, those 'requested', and the consumer's 'facts': the os, the interpreters it runs and finds, the roots, and the commands it 'discovers' by itself in an overlay, for a consumer that does. 'expect' has each command with its overlay, interpreter and script, those 'left_out' for want of an interpreter, each as overlay, name and interpreter, and the 'collisions'. A consumer that refuses an overlay for a missing interpreter checks that it refuses the overlays 'left_out' names.",
+  "spec": "spec/v0/commands.md",
+  "cases": [
+    {
+      "id": "extensions",
+      "description": "A string path's interpreter follows from its extension.",
+      "overlays": {
+        "tools": {
+          "scripts": {
+            "a": "bin/a.py",
+            "b": "bin/b.sh",
+            "c": "bin/c.bash",
+            "d": "bin/d.ps1",
+            "e": "bin/e.js",
+            "f": "bin/f.mjs",
+            "g": "bin/g.cjs"
+          }
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "tools": "/ov/tools"
+        }
+      },
+      "expect": {
+        "commands": {
+          "a": {
+            "overlay": "tools",
+            "interpreter": "python",
+            "script": "/ov/tools/bin/a.py"
+          },
+          "b": {
+            "overlay": "tools",
+            "interpreter": "sh",
+            "script": "/ov/tools/bin/b.sh"
+          },
+          "c": {
+            "overlay": "tools",
+            "interpreter": "bash",
+            "script": "/ov/tools/bin/c.bash"
+          },
+          "d": {
+            "overlay": "tools",
+            "interpreter": "powershell",
+            "script": "/ov/tools/bin/d.ps1"
+          },
+          "e": {
+            "overlay": "tools",
+            "interpreter": "node",
+            "script": "/ov/tools/bin/e.js"
+          },
+          "f": {
+            "overlay": "tools",
+            "interpreter": "node",
+            "script": "/ov/tools/bin/f.mjs"
+          },
+          "g": {
+            "overlay": "tools",
+            "interpreter": "node",
+            "script": "/ov/tools/bin/g.cjs"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "mapping",
+      "description": "A mapping names the interpreter, whatever the extension.",
+      "overlays": {
+        "tools": {
+          "scripts": {
+            "lint": {
+              "path": "tools/lint",
+              "interpreter": "bash"
+            }
+          }
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "tools": "/ov/tools"
+        }
+      },
+      "expect": {
+        "commands": {
+          "lint": {
+            "overlay": "tools",
+            "interpreter": "bash",
+            "script": "/ov/tools/tools/lint"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "os",
+      "description": "An entry applies on the OSes it names; elsewhere there is no command.",
+      "overlays": {
+        "tools": {
+          "scripts": {
+            "lint": {
+              "path": "tools/lint.sh",
+              "interpreter": "sh",
+              "os": [
+                "unix"
+              ]
+            },
+            "check": {
+              "path": "tools/check.ps1",
+              "interpreter": "powershell",
+              "os": [
+                "windows"
+              ]
+            }
+          }
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "windows",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "tools": "C:\\ov\\tools"
+        }
+      },
+      "expect": {
+        "commands": {
+          "check": {
+            "overlay": "tools",
+            "interpreter": "powershell",
+            "script": "C:\\ov\\tools\\tools\\check.ps1"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "bin-is-no-command",
+      "description": "A file in bin/ is no command: only an entry makes one.",
+      "overlays": {
+        "tools": {
+          "paths": [
+            {
+              "variable": "PATH",
+              "path": "bin"
+            }
+          ]
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "tools": "/ov/tools"
+        }
+      },
+      "expect": {
+        "commands": {},
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "false-drops-discovered",
+      "description": "'false' takes away a command the consumer would discover by itself.",
+      "overlays": {
+        "tools": {
+          "scripts": {
+            "old-check": false
+          }
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "tools": "/ov/tools"
+        },
+        "discovers": {
+          "tools": {
+            "old-check": "bin/old-check.py",
+            "new-check": "bin/new-check.py"
+          }
+        }
+      },
+      "expect": {
+        "commands": {
+          "new-check": {
+            "overlay": "tools",
+            "interpreter": "python",
+            "script": "/ov/tools/bin/new-check.py"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "entry-replaces-discovered",
+      "description": "An entry wins over a command of its name the consumer would discover.",
+      "overlays": {
+        "tools": {
+          "scripts": {
+            "check": "tools/check.sh"
+          }
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "tools": "/ov/tools"
+        },
+        "discovers": {
+          "tools": {
+            "check": "bin/check.py"
+          }
+        }
+      },
+      "expect": {
+        "commands": {
+          "check": {
+            "overlay": "tools",
+            "interpreter": "sh",
+            "script": "/ov/tools/tools/check.sh"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "collision",
+      "description": "Two active overlays with one command name: reported, and neither is exposed, whatever their priority.",
+      "overlays": {
+        "a": {
+          "priority": 100,
+          "scripts": {
+            "check": "bin/check.py",
+            "lint": "bin/lint.py"
+          }
+        },
+        "b": {
+          "priority": 900,
+          "scripts": {
+            "check": "bin/check.py"
+          }
+        }
+      },
+      "requested": [
+        "a",
+        "b"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "a": "/ov/a",
+          "b": "/ov/b"
+        }
+      },
+      "expect": {
+        "commands": {
+          "lint": {
+            "overlay": "a",
+            "interpreter": "python",
+            "script": "/ov/a/bin/lint.py"
+          }
+        },
+        "left_out": [],
+        "collisions": [
+          [
+            [
+              "a",
+              "check"
+            ],
+            [
+              "b",
+              "check"
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "collision-case",
+      "description": "Names compare without regard to ASCII case.",
+      "overlays": {
+        "a": {
+          "scripts": {
+            "Check": "bin/check.py"
+          }
+        },
+        "b": {
+          "scripts": {
+            "check": "bin/check.py"
+          }
+        }
+      },
+      "requested": [
+        "a",
+        "b"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "a": "/ov/a",
+          "b": "/ov/b"
+        }
+      },
+      "expect": {
+        "commands": {},
+        "left_out": [],
+        "collisions": [
+          [
+            [
+              "a",
+              "Check"
+            ],
+            [
+              "b",
+              "check"
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "collision-other-os",
+      "description": "An entry that does not apply on this OS collides with nothing.",
+      "overlays": {
+        "a": {
+          "scripts": {
+            "check": {
+              "path": "bin/check.ps1",
+              "interpreter": "powershell",
+              "os": [
+                "windows"
+              ]
+            }
+          }
+        },
+        "b": {
+          "scripts": {
+            "check": "bin/check.py"
+          }
+        }
+      },
+      "requested": [
+        "a",
+        "b"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "a": "/ov/a",
+          "b": "/ov/b"
+        }
+      },
+      "expect": {
+        "commands": {
+          "check": {
+            "overlay": "b",
+            "interpreter": "python",
+            "script": "/ov/b/bin/check.py"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "collision-false",
+      "description": "Nor does 'false'.",
+      "overlays": {
+        "a": {
+          "scripts": {
+            "check": false
+          }
+        },
+        "b": {
+          "scripts": {
+            "check": "bin/check.py"
+          }
+        }
+      },
+      "requested": [
+        "a",
+        "b"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "bash",
+          "node",
+          "powershell",
+          "python",
+          "sh"
+        ],
+        "roots": {
+          "a": "/ov/a",
+          "b": "/ov/b"
+        }
+      },
+      "expect": {
+        "commands": {
+          "check": {
+            "overlay": "b",
+            "interpreter": "python",
+            "script": "/ov/b/bin/check.py"
+          }
+        },
+        "left_out": [],
+        "collisions": []
+      }
+    },
+    {
+      "id": "no-interpreter",
+      "description": "A command whose interpreter the consumer does not run or find is left out and named; a consumer that refuses the overlay instead refuses this one.",
+      "overlays": {
+        "tools": {
+          "scripts": {
+            "check": "bin/check.py",
+            "lint": "tools/lint.sh"
+          }
+        }
+      },
+      "requested": [
+        "tools"
+      ],
+      "facts": {
+        "os": "linux",
+        "interpreters": [
+          "python"
+        ],
+        "roots": {
+          "tools": "/ov/tools"
+        }
+      },
+      "expect": {
+        "commands": {
+          "check": {
+            "overlay": "tools",
+            "interpreter": "python",
+            "script": "/ov/tools/bin/check.py"
+          }
+        },
+        "left_out": [
+          [
+            "tools",
+            "lint",
+            "sh"
+          ]
+        ],
+        "collisions": []
+      }
+    }
+  ]
+}

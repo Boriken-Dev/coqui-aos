@@ -1,0 +1,407 @@
+{
+  "description": "An overlay read from an archive. Each case lists the 'members' in the archive's order: the 'name' as stored, the 'type' ('file' when absent, 'dir', 'symlink', 'hardlink' or 'special'), a file's 'text', and 'other_name' where the format holds the name a second time. 'expect' has the tree digest and its lines, or the class of the refusal.",
+  "spec": "spec/v0/integrity.md",
+  "cases": [
+    {
+      "id": "files",
+      "description": "Files and directories in any order: the digest is the tree's, and a directory entry adds nothing.",
+      "members": [
+        {
+          "name": "kb/b.md",
+          "text": "# B\n"
+        },
+        {
+          "name": "kb/",
+          "type": "dir"
+        },
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "# A\n"
+        }
+      ],
+      "expect": {
+        "digest": "sha256:88ebb73356a73c0aaa6f5d2da2540bd33abf37f767fb087efc52b8e8ee9d3604",
+        "lines": [
+          "kb/a.md\u0000sha256:aa1237b773c38dbddef583c4868aaea7a44c5237ea7923aecca5513764b42d80\n",
+          "kb/b.md\u0000sha256:a81d3fbddd441e2d690b9c03c18251323a295c8eb8ebbfb81ca45b63bf8d5a06\n",
+          "overlay.cfg\u0000sha256:3eb10e9d710d38dc9fe5566f14f7d2cb97ca68a5c6c6b00150b73c69064410cc\n"
+        ]
+      }
+    },
+    {
+      "id": "same-tree",
+      "description": "The same tree with no directory entries has the same digest.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "# A\n"
+        },
+        {
+          "name": "kb/b.md",
+          "text": "# B\n"
+        }
+      ],
+      "expect": {
+        "digest": "sha256:88ebb73356a73c0aaa6f5d2da2540bd33abf37f767fb087efc52b8e8ee9d3604",
+        "lines": [
+          "kb/a.md\u0000sha256:aa1237b773c38dbddef583c4868aaea7a44c5237ea7923aecca5513764b42d80\n",
+          "kb/b.md\u0000sha256:a81d3fbddd441e2d690b9c03c18251323a295c8eb8ebbfb81ca45b63bf8d5a06\n",
+          "overlay.cfg\u0000sha256:3eb10e9d710d38dc9fe5566f14f7d2cb97ca68a5c6c6b00150b73c69064410cc\n"
+        ]
+      }
+    },
+    {
+      "id": "excluded",
+      "description": "An entry under an excluded name is no member.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "lib/python/__pycache__/m.cpython-314.pyc",
+          "text": "x\n"
+        },
+        {
+          "name": ".git/config",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "digest": "sha256:4b9fa93f04f6ab81a7c092024c539ac83cfde254b09c49bdcf09526fee60eb1d",
+        "lines": [
+          "overlay.cfg\u0000sha256:3eb10e9d710d38dc9fe5566f14f7d2cb97ca68a5c6c6b00150b73c69064410cc\n"
+        ]
+      }
+    },
+    {
+      "id": "both-names-agree",
+      "description": "A name the format holds twice, the same both times.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n",
+          "other_name": "overlay.cfg"
+        }
+      ],
+      "expect": {
+        "digest": "sha256:4b9fa93f04f6ab81a7c092024c539ac83cfde254b09c49bdcf09526fee60eb1d",
+        "lines": [
+          "overlay.cfg\u0000sha256:3eb10e9d710d38dc9fe5566f14f7d2cb97ca68a5c6c6b00150b73c69064410cc\n"
+        ]
+      }
+    },
+    {
+      "id": "symlink",
+      "description": "A symbolic link.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md",
+          "type": "symlink"
+        }
+      ],
+      "expect": {
+        "error": "symlink"
+      }
+    },
+    {
+      "id": "hardlink",
+      "description": "A hard link, though what it names is a member.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md",
+          "type": "hardlink"
+        }
+      ],
+      "expect": {
+        "error": "symlink"
+      }
+    },
+    {
+      "id": "special",
+      "description": "A device or a pipe.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "pipe",
+          "type": "special"
+        }
+      ],
+      "expect": {
+        "error": "special-file"
+      }
+    },
+    {
+      "id": "twice",
+      "description": "An entry named twice, with other bytes.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "one\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "two\n"
+        }
+      ],
+      "expect": {
+        "error": "duplicate-member"
+      }
+    },
+    {
+      "id": "twice-same-bytes",
+      "description": "An entry named twice is refused with the same bytes too.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "x\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "duplicate-member"
+      }
+    },
+    {
+      "id": "case",
+      "description": "Two names equal without regard to ASCII case.",
+      "members": [
+        {
+          "name": "kb/A.md",
+          "text": "x\n"
+        },
+        {
+          "name": "kb/a.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "case-collision"
+      }
+    },
+    {
+      "id": "dot",
+      "description": "A name that normalizes to another: './a'.",
+      "members": [
+        {
+          "name": "./overlay.cfg",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "dot-dot",
+      "description": "A name that normalizes to another: 'a/../b'.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/../rules/a.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "double-slash",
+      "description": "A name with an empty part.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb//a.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "trailing-slash",
+      "description": "A file whose name ends in '/'.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb/a.md/",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "leaves-root",
+      "description": "A name that leaves the root.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "../evil.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "directory-leaves-root",
+      "description": "A directory that leaves the root is refused too, though a directory is no member.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "../evil/",
+          "type": "dir"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "absolute",
+      "description": "An absolute name.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "/etc/evil.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "drive",
+      "description": "A drive.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "C:/evil.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "backslash",
+      "description": "A name with a backslash, a separator on Windows.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": "kb\\a.md",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "excluded-alias",
+      "description": "Another case of an excluded name.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "name = \"x\"\n"
+        },
+        {
+          "name": ".GIT/config",
+          "text": "x\n"
+        }
+      ],
+      "expect": {
+        "error": "invalid-name"
+      }
+    },
+    {
+      "id": "names-disagree",
+      "description": "A zip whose local header names another file than its central directory, or a tar whose PAX name is not its ustar name.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "x\n",
+          "other_name": "readme.md"
+        }
+      ],
+      "expect": {
+        "error": "name-mismatch"
+      }
+    },
+    {
+      "id": "names-disagree-case",
+      "description": "The two names are compared exactly.",
+      "members": [
+        {
+          "name": "overlay.cfg",
+          "text": "x\n",
+          "other_name": "Overlay.cfg"
+        }
+      ],
+      "expect": {
+        "error": "name-mismatch"
+      }
+    }
+  ]
+}

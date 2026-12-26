@@ -119,7 +119,7 @@ class Source { kind: "git" | "url" | "directory"; location; reference: string | 
   static parse(text: string): Source        // [git+]<location>[@<ref>][#<path>], else `invalid-source`
   shown(): string; toString(); isLocal(); holdsCredentials(); isWebUrl(): boolean }
 class Digest { static of(bytes); static parse(text); equals(other); toString() }     // `sha256:<64 hex>`
-digestEntries(entries: Iterable<[ReadonlyArray<Uint8Array | string>, TreeEntry]>): TreeDigest   // order does not matter; a path twice is `duplicate-member`
+digestEntries(entries: Iterable<[ReadonlyArray<Uint8Array | string>, TreeEntry]>): TreeDigest   // order does not matter; a path twice is `duplicate-member`; an entry of any kind that leaves the root is `invalid-name`, so give it an archive's directories too
 treeDigest(files: FileSystem, root: string, settings: Settings): Promise<TreeDigest>
 readTree(files, root, settings): Promise<{ tree: OverlayTree; digest: TreeDigest }>     // every member's bytes and the digest of one walk
 type TreeEntry = { kind: "file"; bytes } | { kind: "directory" } | { kind: "symlink" } | { kind: "special" }

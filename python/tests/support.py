@@ -9,12 +9,28 @@ from typing import Any, Dict, List
 
 from coqui_aos import Settings
 
+import pytest
+
 VECTORS = Path(__file__).resolve().parents[2] / "vectors"
 
 
 def cases(file: str) -> "List[Dict[str, Any]]":
     """The cases of one vector file."""
     return json.loads((VECTORS / file).read_text(encoding="utf-8"))["cases"]
+
+
+#: Why a vector is counted as skipped: the library has no function that gives its answer.
+NO_NAME_PAIR = "no function compares the two names an archive's format holds"
+NO_HINTS = "no function gives a harness's hints together; its context is checked"
+NO_COMMANDS = "no function lists the commands overlays expose; the manifests are checked"
+
+#: How many vectors of each file are skipped so.
+NO_API = {"archive.json": 2, "harness.json": 6, "commands.json": 11}
+
+
+def no_api(reason):
+    """Count the vector running as skipped for want of a function."""
+    pytest.skip(reason)
 
 
 def ids(items: "List[Dict[str, Any]]") -> "List[str]":

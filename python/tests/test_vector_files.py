@@ -1,16 +1,19 @@
-"""Every vector file is run by a test, and none of them skips a case."""
+"""Every vector file is run by a test, and only the cases the library has no function for are skipped."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-from support import VECTORS
+from support import NO_API, VECTORS, cases
 
 TESTS = Path(__file__).parent
 
 # The test module that reads each vector file.
 RUNNERS = {
+    "archive.json": ("test_digest.py",),
+    "commands.json": ("test_unanswered.py",),
+    "harness.json": ("test_unanswered.py",),
     "reading.json": ("test_document.py", "test_dotenv.py", "test_catalog.py"),
     "front_matter.json": ("test_front_matter.py",),
     "skills.json": ("test_skills.py",),
@@ -48,3 +51,12 @@ def test_no_test_skips_a_vector():
         # The one skip is a real-filesystem test on an account that may not create links.
         text = text.replace('pytest.skip("this account may not create symbolic links")', "")
         assert not re.search(r"pytest\.(skip|mark\.skip|xfail)", text), path.name
+
+
+def test_the_cases_without_a_function_are_counted():
+    mismatched = [case for case in cases("archive.json") if case["expect"].get("error") == "name-mismatch"]
+    assert NO_API == {
+        "archive.json": len(mismatched),
+        "harness.json": len(cases("harness.json")),
+        "commands.json": len(cases("commands.json")),
+    }

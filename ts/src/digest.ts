@@ -131,7 +131,17 @@ function checkCase(files: ReadonlyMap<string, Digest>): void {
 }
 
 /**
- * The digest of entries given as path components and what each is, in any order. A directory and
+ * Whether unpacking an entry could write outside the folder: a part that is empty, `.` or `..`, or a drive.
+ * A backslash separates too, as it does on Windows.
+ */
+function leavesRoot(components: ReadonlyArray<Uint8Array>): boolean {
+  const path = shown(components);
+  return components.length > 0 && (/^[A-Za-z]:/.test(path) || path.split(/[/\\]/).some((part) => ["", ".", ".."].includes(part)));
+}
+
+/**
+ * The digest of entries given as path components and what each is, in any order. An entry of any kind whose path
+ * leaves the root (`..`, `.`, an empty part, a drive) is `invalid-name`; past that, a directory and
  * an excluded name are skipped; a symlink is `symlink`, anything else but a file `special-file`; a
  * path twice is `duplicate-member`.
  */
@@ -140,6 +150,7 @@ export function digestEntries(entries: Iterable<readonly [ReadonlyArray<Uint8Arr
   for (const [given, entry] of entries) {
     const components = given.map((part) => (typeof part === "string" ? encodeUtf8(part) : part));
     const directory = entry.kind === "directory";
+    if (leavesRoot(components)) throw refused("invalid-name", shown(components));
     if (directory || excluded(components, directory)) continue;
     if (entry.kind === "symlink") throw refused("symlink", shown(components));
     if (entry.kind !== "file") throw refused("special-file", shown(components));

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { type TreeEntry, digestEntries } from "../src/digest.ts";
 import { AosError } from "../src/error.ts";
 import { Source } from "../src/source.ts";
@@ -43,6 +44,60 @@ runFile("digest.json", (item) => {
     if (!(error instanceof AosError)) throw error;
     assert.equal(error.class, expect.get("error"), error.message);
   }
+});
+
+runFile(
+  "archive.json",
+  (item) => {
+    const entries = arr(item.get("members")).map((member): [string[], TreeEntry] => {
+      const row = obj(member);
+      const type = row.has("type") ? str(row.get("type")) : "file";
+      const name = type === "dir" ? str(row.get("name")).replace(/\/$/, "") : str(row.get("name"));
+      const kind: TreeEntry =
+        type === "dir"
+          ? { kind: "directory" }
+          : type === "special"
+            ? { kind: "special" }
+            : type === "file"
+              ? { kind: "file", bytes: utf8(str(row.get("text"))) }
+              : { kind: "symlink" };
+      return [name.split("/"), kind];
+    });
+    const expect = obj(item.get("expect"));
+    let got: Record<string, unknown>;
+    try {
+      const tree = digestEntries(entries);
+      got = { digest: tree.digest.toString(), lines: tree.lines().map((line) => new TextDecoder().decode(line)) };
+    } catch (error) {
+      if (!(error instanceof AosError)) throw error;
+      got = { error: error.class };
+    }
+    const wanted = expect.has("error") ? { error: expect.get("error") } : { digest: expect.get("digest"), lines: expect.get("lines") };
+    assert.equal(show(got), show(wanted));
+  },
+  (item) =>
+    obj(item.get("expect")).get("error") === "name-mismatch"
+      ? "no function compares the two names an archive's format holds"
+      : undefined,
+);
+
+test("an entry of any kind that leaves the root is refused", () => {
+  const kinds: TreeEntry[] = [{ kind: "directory" }, { kind: "symlink" }, { kind: "file", bytes: utf8("x") }];
+  for (const name of ["../evil", "..", ".", "a//b", "a/../../b", "/etc", "C:/evil", "C:", "..\\evil", ".git/../../evil"]) {
+    for (const kind of kinds) {
+      assert.throws(
+        () => digestEntries([[name.split("/"), kind]]),
+        (error: AosError) => error.class === "invalid-name" && error.subject === name,
+      );
+    }
+  }
+  const inside = digestEntries([
+    [["a", "b"], { kind: "directory" }],
+    [["..a", "b."], { kind: "directory" }],
+    [[".git", "config"], { kind: "file", bytes: utf8("x") }],
+    [[], { kind: "directory" }],
+  ]);
+  assert.equal(inside.files.size, 0);
 });
 
 runFile("source.json", (item) => {

@@ -50,7 +50,8 @@ validate(manifest: Document, tree: OverlayTree | None = None) -> list[Issue(code
 named_files(doc) -> list[tuple[str, str]];  skill_flags(doc, tree) -> list[str];  valid_license(expression) -> bool
 valid_overlay_name / normalize_name / root_variable / state_variable / valid_relative_path / is_variable_name / is_reserved_variable / is_sensitive_variable
 Source.parse(text) -> Source(kind, location, ref, path);  .shown() .is_local() .holds_credentials() .is_web_url()
-digest_entries(entries) -> TreeDigest(digest, files);  tree_digest(fs, root, settings=None);  read_tree(fs, root, settings=None) -> (OverlayTree, TreeDigest)
+digest_entries(entries) -> TreeDigest(digest, files)   # an entry of any kind that leaves the root is `invalid-name`, so give it an archive's directories too
+  tree_digest(fs, root, settings=None);  read_tree(fs, root, settings=None) -> (OverlayTree, TreeDigest)
 TreeEntry.file(data) / .directory() / .symlink() / .special();  Digest(str): "sha256:<hex>"
 ```
 

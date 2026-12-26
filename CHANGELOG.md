@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Whether a requirements file is a lock (`dependencies_of`, `PartialLock`) and which versions the members of an
   environment pin (`environments`) are read from the same lines, so a requirement hidden from the check is not hidden
   from them either.
+- `digest_entries` (`digestEntries`) refuses, as `invalid-name`, an entry of any kind whose path leaves the root: a `..`,
+  `.` or empty part, or a drive, with `/` or `\` between parts. It skipped a directory such as `../evil/`, and a file
+  under an excluded name such as `.git/../../evil`, so an archive holding one was given a digest.
 
 ### Fixed
 
@@ -94,8 +97,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The vectors move to specification revision `e640d98`: `requirements.json` is new, `reading.json` and `validation.json`
-  have more cases, and every language runs them.
+- The vectors move to specification revision `e640d98`: `requirements.json`, `servers.json`, `archive.json`,
+  `harness.json` and `commands.json` are new, and `reading.json` and `validation.json` have more cases. Every
+  language runs them, and counts as skipped, with the reason, the 19 that ask for what the library has no function
+  for: the two names an archive's format holds (2), a harness's hints together (6) and the commands overlays expose
+  (11). In Rust those are in `vectors::Report::skipped`.
 - **Breaking: the non-default setting `insecure-transport` is `plain-transport`**, from specification revision
   `e07a1b7`, in every language and in the vectors (`NonDefaultId::PlainTransport` in Rust, `PLAIN_TRANSPORT` in
   Python). It is reported for an MCP server reached over plain `http` on a host other than loopback and for a skill
