@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readDotenv } from "../src/apply.ts";
-import { checkRequirements } from "../src/defaults.ts";
 import { readTree, treeDigest } from "../src/digest.ts";
 import { AosError } from "../src/error.ts";
 import { Environment, Facts } from "../src/environment.ts";
@@ -55,7 +54,6 @@ test("trimWhitespace trims Unicode white space and is linear", () => {
   assert.equal(trimWhitespace(" \t "), "");
   timed(2000, () => trimWhitespace(`a${" ".repeat(200_000)}b`));
   timed(2000, () => Source.parse(`dir${" ".repeat(100_000)}x`));
-  timed(2000, () => checkRequirements(`a ==1${" ".repeat(100_000)}x\n`, false));
 });
 
 test("many dotenv lines are read in linear time", () => {

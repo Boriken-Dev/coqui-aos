@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'defaults.dart';
 import 'error.dart';
 import 'names.dart';
+import 'requirements.dart';
 import 'skills.dart';
 import 'text.dart';
 import 'tree.dart';
@@ -276,12 +277,6 @@ class Environments {
   final List<LeftEnvironment> left;
 }
 
-final RegExp _spaceOrBracketOrEquals = RegExp(r'^[\s[=]', unicode: true);
-final RegExp _versionText = RegExp(r'^[^\s;\\]*', unicode: true);
-final RegExp _firstAlnum = RegExp('^[A-Za-z0-9]');
-final RegExp _nameChar = RegExp('[A-Za-z0-9._-]');
-final RegExp _nameEndsInSeparator = RegExp('[._-]\$');
-
 /// The pinned packages (name to version) a dependency file holds.
 Map<String, String> _pins(String runtime, String? text) {
   final out = <String, String>{};
@@ -304,61 +299,7 @@ Map<String, String> _pins(String runtime, String? text) {
     }
     return out;
   }
-  final joined = text.replaceAll('\\\r\n', ' ').replaceAll('\\\n', ' ');
-  for (final line in joined.split('\n')) {
-    final found = _pinnedRequirement(
-      (line.endsWith('\r') ? line.substring(0, line.length - 1) : line).trim(),
-    );
-    if (found != null) out[found.$1] = found.$2;
-  }
-  return out;
-}
-
-/// `name==version` (extras allowed) as the normalized name and the version.
-(String, String)? _pinnedRequirement(String line) {
-  if (!_firstAlnum.hasMatch(line)) return null;
-  var end = 0;
-  while (end < line.length && _nameChar.hasMatch(line[end])) {
-    end += 1;
-  }
-  var name = line.substring(0, end);
-  while (_nameEndsInSeparator.hasMatch(name)) {
-    name = name.substring(0, name.length - 1);
-  }
-  final after = line.substring(name.length);
-  if (!_spaceOrBracketOrEquals.hasMatch(after)) return null;
-  var rest = after.trimLeft();
-  if (rest.startsWith('[')) {
-    final close = rest.indexOf(']');
-    if (close == -1) return null;
-    rest = rest.substring(close + 1).trimLeft();
-  }
-  if (rest.startsWith('===')) {
-    rest = rest.substring(3);
-  } else if (rest.startsWith('==')) {
-    rest = rest.substring(2);
-  } else {
-    return null;
-  }
-  rest = rest.trimLeft();
-  final version = _versionText.firstMatch(rest)![0]!;
-  if (version == '') return null;
-  final normalized = StringBuffer();
-  var last = '';
-  for (final rune in name.runes) {
-    final c = String.fromCharCode(rune);
-    if (c == '-' || c == '_' || c == '.') {
-      if (!last.endsWith('-')) {
-        normalized.write('-');
-        last = '-';
-      }
-    } else {
-      final lower = asciiLower(c);
-      normalized.write(lower);
-      last = lower;
-    }
-  }
-  return (normalized.toString(), version);
+  return pinnedVersions(text);
 }
 
 List<Dependency> _dependenciesOrRefuse(

@@ -86,7 +86,7 @@ impl fmt::Debug for Runner {
 
 impl Runner {
     /// The vector files this crate runs.
-    pub const FILES: [&'static str; 15] = [
+    pub const FILES: [&'static str; 16] = [
         "catalog.json",
         "compose.json",
         "context.json",
@@ -98,6 +98,7 @@ impl Runner {
         "knowledge_search.json",
         "names.json",
         "reading.json",
+        "requirements.json",
         "skills.json",
         "source.json",
         "templating.json",
@@ -187,6 +188,7 @@ impl Runner {
             "knowledge_search.json" => knowledge::knowledge_search(self),
             "names.json" => reading::names(self),
             "reading.json" => reading::reading(self),
+            "requirements.json" => reading::requirements(self),
             "skills.json" => skills::skills_from_elsewhere(self),
             "source.json" => reading::source(self),
             "templating.json" => templating::templating(self),

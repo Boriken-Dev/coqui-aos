@@ -158,8 +158,10 @@ class OverlayTree { static fromPaths(paths), fromTexts(entries), empty();  withT
 rulesOf, contextOf, pathsOf, envFilesOf, skillsOf(manifest, tree), defaultPaths, defaultOn(manifest, key), contextIgnored, harnessContextOf(manifest, harness, tree)
 skillEntries(manifest, tree): SkillEntry[]                // { name, origin, source, key, pin, from }
 dependenciesOf(manifest, tree, os): Dependency[]          // throws PartialLock
-checkRequirements(text: string, locked: boolean): void    // `invalid-requirements`; never quotes the line
+checkRequirements(text: string, locked: boolean): void    // `invalid-requirements` unless every line is a requirement or a comment, as pip reads them; never quotes the line
 ```
+
+A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 
 `OverlayTree` is immutable. `withText` ignores a path the tree does not hold; `withBytes` adds it. The body of `OVERLAY.md` is the context default when its text was read into the tree.
 

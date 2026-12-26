@@ -26,6 +26,7 @@ RUNNERS = {
     "knowledge.json": ("test_knowledge.py",),
     "knowledge_search.json": ("test_knowledge.py",),
     "context.json": ("test_project_context.py",),
+    "requirements.json": ("test_requirements.py",),
 }
 
 

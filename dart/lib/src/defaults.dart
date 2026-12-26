@@ -6,6 +6,7 @@ import 'front_matter.dart';
 import 'kinds.dart' as kinds;
 import 'limits.dart';
 import 'names.dart';
+import 'requirements.dart';
 import 'source.dart';
 import 'text.dart';
 import 'tree.dart';
@@ -412,81 +413,12 @@ class PartialLock extends AosError {
   PartialLock(String subject) : super('partial-lock', subject);
 }
 
-final RegExp _endsInSpace = RegExp(r'\s$', unicode: true);
-final RegExp _space = RegExp(r'\s', unicode: true);
-
 /// Whether every requirement carries a hash; a file with some and not all is a [PartialLock].
 bool requirementsLocked(String text, String path) {
-  final joined = text.replaceAll('\\\r\n', ' ').replaceAll('\\\n', ' ');
-  final hashed = splitLines(joined)
-      .map(trimWhitespace)
-      .where((line) => line != '' && !line.startsWith('#'))
-      .map((line) {
-        for (
-          var at = line.indexOf('--hash');
-          at != -1;
-          at = line.indexOf('--hash', at + 1)
-        ) {
-          final before =
-              at == 0 || _endsInSpace.hasMatch(line.substring(0, at));
-          final nextAt = at + '--hash'.length;
-          final after =
-              nextAt < line.length &&
-              (line[nextAt] == '=' || _space.hasMatch(line[nextAt]));
-          if (before && after) return true;
-        }
-        return false;
-      })
-      .toList();
-  if (hashed.isNotEmpty && hashed.every((h) => h)) return true;
-  if (hashed.any((h) => h)) throw PartialLock(path);
-  return false;
-}
-
-/// Splits text into lines as Rust's `str::lines` does: on `\n`, dropping a `\r` before it.
-List<String> splitLines(String text) {
-  if (text == '') return [];
-  final lines = text.split('\n');
-  if (lines.last == '') lines.removeLast();
-  return [
-    for (final line in lines)
-      line.endsWith('\r') ? line.substring(0, line.length - 1) : line,
-  ];
-}
-
-final RegExp _leadingDashes = RegExp(r'^-+');
-
-/// Checks a requirements file reads as requirements only: no option but `--hash`, no direct URL,
-/// and every one pinned with `==` when [locked].
-void checkRequirements(String text, bool locked) {
-  final joined = text.replaceAll('\\\r\n', ' ').replaceAll('\\\n', ' ');
-  final lines = splitLines(joined);
-  for (var number = 0; number < lines.length; number += 1) {
-    AosError refused(String why) =>
-        AosError('invalid-requirements', why).onLine(number + 1);
-    final line = trimWhitespace(lines[number].split(' #').first);
-    if (line == '' || line.startsWith('#')) continue;
-    final cut = line.indexOf(' --');
-    final requirement = cut == -1 ? line : line.substring(0, cut);
-    final options = cut == -1 ? '' : line.substring(cut + 3);
-    if (requirement.startsWith('-')) {
-      throw refused('an option, and only requirements are read');
-    }
-    if (requirement.contains('://') || requirement.contains(' @ ')) {
-      throw refused('a direct URL');
-    }
-    if (options != '' &&
-        options
-            .split(' --')
-            .any(
-              (o) => !o.replaceFirst(_leadingDashes, '').startsWith('hash'),
-            )) {
-      throw refused('an option other than --hash');
-    }
-    if (locked && !requirement.contains('==')) {
-      throw refused('a requirement not pinned with ==');
-    }
-  }
+  final lines = requirementLines(text);
+  final hashed = lines.where((line) => carriesHash(line.$2)).length;
+  if (hashed > 0 && hashed < lines.length) throw PartialLock(path);
+  return hashed > 0;
 }
 
 /// The dependency files an overlay brings on [os]: Python's requirements and Node's package, each

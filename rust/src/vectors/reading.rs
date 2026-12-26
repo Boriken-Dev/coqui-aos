@@ -1,15 +1,15 @@
-//! `reading.json`, `validation.json`, `names.json`, `source.json`, `digest.json`, `compose.json`
-//! and `effective.json`.
+//! `reading.json`, `validation.json`, `names.json`, `source.json`, `digest.json`, `requirements.json`,
+//! `compose.json` and `effective.json`.
 
 use std::collections::BTreeMap;
 
 use super::support::{bytes_of, compare, facts_of, object, settings_of, strings};
 use super::{Report, Runner};
 use crate::{
-    Change, Document, Environment, Error, OverlayTree, Source, TreeEntry, applies, compose,
-    composed_environment, digest_entries, environments, normalize_name, preparation,
-    read_catalog_document, read_document, read_dotenv, read_env_script_output, root_variable,
-    skill_flags, valid_overlay_name, validate,
+    Change, Document, Environment, Error, OverlayTree, Source, TreeEntry, applies,
+    check_requirements, compose, composed_environment, digest_entries, environments,
+    normalize_name, preparation, read_catalog_document, read_document, read_dotenv,
+    read_env_script_output, root_variable, skill_flags, valid_overlay_name, validate,
 };
 use serde_json::{Value, json};
 
@@ -110,6 +110,20 @@ pub(super) fn validation(runner: &Runner) -> Report {
             })
             .then_some(())
             .ok_or(format!("nothing at {at}: {issues:?}"))
+    })
+}
+
+pub(super) fn requirements(runner: &Runner) -> Report {
+    runner.each("requirements.json", |case| {
+        let text = case["text"].as_str().expect("text");
+        let checked = check_requirements(text, case["locked"] == true);
+        let got = match &checked {
+            Ok(()) => json!({"valid": true}),
+            Err(error) => json!({"error": error.class.as_str()}),
+        };
+        (got == case["expect"])
+            .then_some(())
+            .ok_or(format!("{checked:?}"))
     })
 }
 

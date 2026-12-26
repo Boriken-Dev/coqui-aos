@@ -65,7 +65,8 @@ Uint8List concatBytes(Iterable<Uint8List> parts) {
   return out.takeBytes();
 }
 
-bool _isWhiteSpace(int code) =>
+/// Unicode's White_Space.
+bool isWhiteSpace(int code) =>
     (code >= 0x09 && code <= 0x0d) ||
     code == 0x20 ||
     code == 0x85 ||
@@ -93,7 +94,7 @@ String trimBy(String text, bool Function(int code) strip) {
 
 /// Trims Unicode white space from both ends, as Rust's `str::trim` does (a byte-order mark is not
 /// white space).
-String trimWhitespace(String text) => trimBy(text, _isWhiteSpace);
+String trimWhitespace(String text) => trimBy(text, isWhiteSpace);
 
 /// Trims spaces and tabs from both ends.
 String trimBlank(String text) =>

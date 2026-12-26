@@ -27,6 +27,7 @@ export 'src/overlay.dart';
 export 'src/project_context.dart';
 export 'src/prepare.dart';
 export 'src/read.dart';
+export 'src/requirements.dart' show checkRequirements;
 export 'src/skills.dart';
 export 'src/source.dart';
 export 'src/subst.dart';

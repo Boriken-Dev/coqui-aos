@@ -123,10 +123,13 @@ effective(manifest: Document, facts: Facts) -> Effective;  Facts(os, root, ident
 Environment(base, windows) -> get / set(name, value, secret) / unset / values() / is_secret;  apply_overlay(env, manifest, facts, non_defaults, reports=None)
 substitute(text, lookup) -> str;  substitute_with(text, lookup, settings)
 rules_of / context_of / paths_of / env_files_of / skills_of / skill_entries / default_paths / default_on / context_ignored / harness_context_of
-dependencies_of(manifest, tree, os) -> list[Dependency]   # PartialLock;  check_requirements(text, locked)
+dependencies_of(manifest, tree, os) -> list[Dependency]   # PartialLock
+check_requirements(text, locked)   # `invalid-requirements` unless every line is a requirement or a comment, as pip reads them; never quotes the line
 SetupRecord(digest, phase).to_dict() -> {"digest", "phase"};  SetupRecord.from_dict(data) -> SetupRecord (ValueError for anything else);  Phase.named(word) -> Phase | None;
 setup_phase(change, recorded, digest) -> Phase | None;  preparation(...) -> Preparation;  environments(overlays, active, trees, os, removed) -> Environments
 ```
+
+A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 
 `effective` and `apply_overlay` also refuse (`invalid-reference`, naming the variable or path) an environment variable name that is no name and a path that leaves the overlay, whatever `validate` was asked. An `Environment` never lets a placeholder read a variable that holds a resolved secret. Substitution refuses `too-large`, `too-deep` and `too-complex` past `substitution_*` and never quotes a placeholder's variable or pattern. With `Facts.gate_env_scripts` an overlay whose `digest` is not its `allowed` one (the allowance of its hooks; a missing digest is no match) runs no env script, declared or default, and `Effective.reports` holds `("env-script-not-allowed", identity)` when it has one for the OS; the rest of it applies. `effective` and `apply_overlay` raise `Error`; the reports (`unpinned`, `env-sensitive`, ...) are ids and subjects, never values.
 

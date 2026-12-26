@@ -11,6 +11,7 @@ import {
 import { AosError } from "./error.ts";
 import type { LeftState, Runtime } from "./kinds.ts";
 import { normalizeName, rootVariable } from "./names.ts";
+import { pinnedVersions } from "./requirements.ts";
 import { Delivery, type Held } from "./skills.ts";
 import { compareText } from "./text.ts";
 import { OverlayTree } from "./tree.ts";
@@ -192,42 +193,7 @@ function pins(runtime: Runtime, text: string | undefined): Map<string, string> {
     }
     return out;
   }
-  const joined = text.replaceAll("\\\r\n", " ").replaceAll("\\\n", " ");
-  for (const line of joined.split("\n")) {
-    const found = pinnedRequirement((line.endsWith("\r") ? line.slice(0, -1) : line).trim());
-    if (found !== undefined) out.set(found[0], found[1]);
-  }
-  return out;
-}
-
-/** `name==version` (extras allowed) as the normalized name and the version. */
-function pinnedRequirement(line: string): [string, string] | undefined {
-  if (!/^[A-Za-z0-9]/.test(line)) return undefined;
-  let end = 0;
-  while (end < line.length && /[A-Za-z0-9._-]/.test(line[end]!)) end += 1;
-  let name = line.slice(0, end);
-  while (/[._-]$/.test(name)) name = name.slice(0, -1);
-  const after = line.slice(name.length);
-  if (!/^[\s[=]/u.test(after)) return undefined;
-  let rest = after.trimStart();
-  if (rest.startsWith("[")) {
-    const close = rest.indexOf("]");
-    if (close === -1) return undefined;
-    rest = rest.slice(close + 1).trimStart();
-  }
-  if (rest.startsWith("===")) rest = rest.slice(3);
-  else if (rest.startsWith("==")) rest = rest.slice(2);
-  else return undefined;
-  rest = rest.trimStart();
-  const version = /^[^\s;\\]*/u.exec(rest)![0];
-  if (version === "") return undefined;
-  let normalized = "";
-  for (const c of name) {
-    if (c === "-" || c === "_" || c === ".") {
-      if (!normalized.endsWith("-")) normalized += "-";
-    } else normalized += c.replace(/[A-Z]/g, (u) => u.toLowerCase());
-  }
-  return [normalized, version];
+  return pinnedVersions(text);
 }
 
 function dependenciesOrRefuse(manifest: Document, tree: OverlayTree, os: string): Dependency[] {

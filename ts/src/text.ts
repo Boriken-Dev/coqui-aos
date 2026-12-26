@@ -48,7 +48,8 @@ export function concatBytes(parts: readonly Uint8Array[]): Uint8Array {
   return out;
 }
 
-function isWhiteSpace(code: number): boolean {
+/** Unicode's White_Space. */
+export function isWhiteSpace(code: number): boolean {
   return (
     (code >= 0x09 && code <= 0x0d) ||
     code === 0x20 ||

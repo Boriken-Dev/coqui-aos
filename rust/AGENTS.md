@@ -201,8 +201,10 @@ pub fn context_ignored(manifest, tree) -> Vec<String>;  pub fn harness_context_o
 pub fn harness_delegate_of(manifest: &Document, harness: &str) -> Option<DelegateHint>   // `[harness.ID.delegate]`: suggestions that only choose among what the consumer allows; a key of the wrong type is left out, so validate first
 pub fn skill_entries(manifest, tree) -> Vec<SkillEntry>   // SkillEntry { name, origin: SkillOrigin, source, key, pin }
 pub fn dependencies_of(manifest, tree, os: &str) -> Result<Vec<Dependency>, PartialLock>
-pub fn check_requirements(text: &str, locked: bool) -> Result<(), Error>   // `invalid-requirements`; never quotes the line
+pub fn check_requirements(text: &str, locked: bool) -> Result<(), Error>   // `invalid-requirements` unless every line is a requirement or a comment, as pip reads them; never quotes the line
 ```
+
+A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 
 `with_text` ignores a path the tree does not hold; `with_bytes` adds it. The body of `OVERLAY.md` is the context default when its text was read into the tree.
 
@@ -283,7 +285,7 @@ Running a hook is the caller's: it builds a `HookRun` (`HookRun::new(source, std
 
 ```rust
 pub struct vectors::Runner;   pub struct vectors::Report { pub file: String, pub passed: usize, pub skipped: Vec<String>, pub failed: Vec<String> }
-pub const Runner::FILES: [&str; 14]
+pub const Runner::FILES: [&str; 16]
 pub fn Runner::new(dir: impl Into<PathBuf>) -> Runner       // the specification's tests/vectors/ or a copy
 pub fn Runner::skip(self, f: impl Fn(&str /*file*/, &Value /*case*/) -> Option<&'static str /*reason*/>) -> Runner
 pub fn Runner::effective(self, f: impl Fn(&Document, &Facts) -> Result<Effective, Error>) -> Runner   // a host's wrapper of `effective`

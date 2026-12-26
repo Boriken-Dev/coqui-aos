@@ -19,7 +19,6 @@ from coqui_aos import (
     Settings,
     SkillOrigin,
     bundled_skills,
-    check_requirements,
     context_ignored,
     context_of,
     default_on,
@@ -167,36 +166,6 @@ def test_a_node_package_name_shorter_than_package_json_is_not_a_crash(package):
 def test_a_url_that_is_not_ascii_in_its_first_seven_characters_is_not_a_crash():
     manifest = {"mcp": {"servers": [{"name": "s", "transport": "streamable-http", "url": "ééééé"}]}}
     effective(manifest, Facts(os="linux"))
-
-
-@pytest.mark.parametrize(
-    "text, locked, why",
-    [
-        ("-r other.txt\n", False, "an option, and only requirements are read"),
-        ("pkg @ https://example.com/x.whl\n", False, "a direct URL"),
-        ("pkg==1 --index-url=https://u:p@host\n", False, "an option other than --hash"),
-        ("pkg\n", True, "a requirement not pinned with =="),
-    ],
-)
-def test_a_refused_requirements_line_is_never_quoted(text, locked, why):
-    with pytest.raises(Error) as raised:
-        check_requirements("# fine\n" + text, locked)
-    assert raised.value.class_ is Class.INVALID_REQUIREMENTS
-    assert (raised.value.subject, raised.value.line) == (why, 2)
-    assert "example.com" not in str(raised.value) and "u:p" not in str(raised.value)
-
-
-def test_requirements_that_are_plain_pass():
-    check_requirements("# c\npkg==1.0 ; python_version < '3.12'\nother>=2 # note\n\n", False)
-    check_requirements("a==1 --hash=sha256:" + "0" * 64 + "\n", True)
-
-
-def test_only_a_newline_ends_a_requirement_line():
-    # pip reads lines split at newlines only, so another separator stays inside one requirement.
-    for separator in ("\x0b", " ", "\x85", "\r"):
-        check_requirements("a==1" + separator + "b\n", True)
-    with pytest.raises(Error):
-        check_requirements("a==1\nb\n", True)
 
 
 def test_environments_group_by_runtime_and_name_and_block_conflicts():

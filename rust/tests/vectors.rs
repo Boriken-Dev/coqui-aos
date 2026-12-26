@@ -29,6 +29,11 @@ fn reading() {
 }
 
 #[test]
+fn requirements() {
+    run("requirements.json");
+}
+
+#[test]
 fn validation() {
     run("validation.json");
 }

@@ -4,8 +4,9 @@ import { splitFrontMatter } from "./front_matter.ts";
 import { type Runtime, runtime as runtimeWords } from "./kinds.ts";
 import { Settings } from "./limits.ts";
 import { normalizeName, osMatches, validToolName } from "./names.ts";
+import { carriesHash, requirementLines } from "./requirements.ts";
 import { Source } from "./source.ts";
-import { compareText, trimWhitespace } from "./text.ts";
+import { compareText } from "./text.ts";
 import { OverlayTree } from "./tree.ts";
 import type { Document, Value } from "./value.ts";
 
@@ -314,50 +315,10 @@ export class PartialLock extends AosError {
 
 /** Whether every requirement carries a hash; a file with some and not all is a {@link PartialLock}. */
 export function requirementsLocked(text: string, path: string): boolean {
-  const joined = text.replaceAll("\\\r\n", " ").replaceAll("\\\n", " ");
-  const hashed = splitLines(joined)
-    .map(trimWhitespace)
-    .filter((line) => line !== "" && !line.startsWith("#"))
-    .map((line) => {
-      for (let at = line.indexOf("--hash"); at !== -1; at = line.indexOf("--hash", at + 1)) {
-        const before = at === 0 || /\s$/u.test(line.slice(0, at));
-        const next = line[at + "--hash".length];
-        const after = next !== undefined && (next === "=" || /\s/u.test(next));
-        if (before && after) return true;
-      }
-      return false;
-    });
-  if (hashed.length > 0 && hashed.every(Boolean)) return true;
-  if (hashed.some(Boolean)) throw new PartialLock(path);
-  return false;
-}
-
-/** Splits text into lines as Rust's `str::lines` does: on `\n`, dropping a `\r` before it. */
-export function splitLines(text: string): string[] {
-  if (text === "") return [];
-  const lines = text.split("\n");
-  if (lines[lines.length - 1] === "") lines.pop();
-  return lines.map((line) => (line.endsWith("\r") ? line.slice(0, -1) : line));
-}
-
-/** Checks a requirements file reads as requirements only: no option but `--hash`, no direct URL, and every one pinned with `==` when `locked`. */
-export function checkRequirements(text: string, locked: boolean): void {
-  const joined = text.replaceAll("\\\r\n", " ").replaceAll("\\\n", " ");
-  const lines = splitLines(joined);
-  for (const [number, whole] of lines.entries()) {
-    const refused = (why: string): AosError => new AosError("invalid-requirements", why).onLine(number + 1);
-    const line = trimWhitespace(whole.split(" #")[0] ?? "");
-    if (line === "" || line.startsWith("#")) continue;
-    const cut = line.indexOf(" --");
-    const requirement = cut === -1 ? line : line.slice(0, cut);
-    const options = cut === -1 ? "" : line.slice(cut + 3);
-    if (requirement.startsWith("-")) throw refused("an option, and only requirements are read");
-    if (requirement.includes("://") || requirement.includes(" @ ")) throw refused("a direct URL");
-    if (options !== "" && options.split(" --").some((option) => !option.replace(/^-+/, "").startsWith("hash"))) {
-      throw refused("an option other than --hash");
-    }
-    if (locked && !requirement.includes("==")) throw refused("a requirement not pinned with ==");
-  }
+  const lines = requirementLines(text);
+  const hashed = lines.filter(([, line]) => carriesHash(line)).length;
+  if (hashed > 0 && hashed < lines.length) throw new PartialLock(path);
+  return hashed > 0;
 }
 
 /** The dependency files an overlay brings on `os`: Python's requirements and Node's package, each with its lock. Throws {@link PartialLock}. */
