@@ -14,7 +14,8 @@ fn hash() -> String {
 #[test]
 fn a_refused_line_is_named_by_its_reason_and_number() {
     let shape = "not a name with its extras, versions and marker";
-    let encoding = "a comment that declares an encoding other than UTF-8";
+    let digest = "a hash that is not an algorithm and a digest";
+    let sha256 = "a hash that is not sha256: and 64 hexadecimal digits";
     let unpinned = "a requirement not pinned with ==";
     let option = "an option other than --hash";
     let hash = hash();
@@ -60,12 +61,41 @@ fn a_refused_line_is_named_by_its_reason_and_number() {
             option,
             4,
         ),
-        ("# coding: utf-7\nx==1\n".to_owned(), false, encoding, 1),
+        ("pkg==1 --hash\n".to_owned(), false, digest, 1),
+        ("pkg==1 --hash -r\n".to_owned(), false, digest, 1),
+        ("pkg==1 --hash=sha256\n".to_owned(), false, digest, 1),
         (
-            "\n# vim: set fileencoding=latin-1 :\n".to_owned(),
+            format!("pkg==1 --hash=md5:{}\n", "ab".repeat(16)),
+            true,
+            sha256,
+            1,
+        ),
+        (
+            format!("pkg==1{hash} --hash=sha256:abcd\n"),
+            true,
+            sha256,
+            1,
+        ),
+        ("pkg (>=1\n".to_owned(), false, shape, 1),
+        ("pkg >=1)\n".to_owned(), false, shape, 1),
+        ("pkg[a,]\n".to_owned(), false, shape, 1),
+        (
+            "pkg; os_name == '${HOME}'\n".to_owned(),
             false,
-            encoding,
-            2,
+            "a variable, which pip would expand",
+            1,
+        ),
+        (
+            "pkg; os_name == 'x' @ https://example.com/x.whl\n".to_owned(),
+            false,
+            shape,
+            1,
+        ),
+        (
+            "\u{feff}-r more.txt\n".to_owned(),
+            false,
+            "an option, and only requirements are read",
+            1,
         ),
     ] {
         let error = check_requirements(&text, locked).expect_err(&text);
@@ -77,6 +107,61 @@ fn a_refused_line_is_named_by_its_reason_and_number() {
         "a; 'x' not in os_name and (b == \"-c\" or c ~= '1')\n",
         "# -*- coding: UTF-8 -*-\na\n# coding: latin-1\n",
     ] {
+        check_requirements(text, false).expect(text);
+    }
+}
+
+#[test]
+fn versions_in_parentheses_pass() {
+    let text = "requests (>=2.0)\nrich[dev](>=13, <14) ; python_version >= '3.9'\nx ()\n";
+    check_requirements(text, false).expect(text);
+    check_requirements(&format!("requests (==2.0){}\n", hash()), true).expect("a lock");
+}
+
+#[test]
+fn a_comment_naming_any_encoding_is_a_comment() {
+    for encoding in ["ascii", "utf_8", "latin-1", "utf-7"] {
+        for text in [
+            format!("# coding: {encoding}\nx==1\n"),
+            format!("#!/bin/true\n# -*- coding: {encoding} -*-\nx==1\n"),
+        ] {
+            check_requirements(&text, false).expect(&text);
+        }
+    }
+}
+
+#[test]
+fn a_hash_after_a_space_and_any_algorithm_outside_a_lock_pass() {
+    let spaced = format!("a==1 --hash sha256:{}\n", "0a".repeat(32));
+    check_requirements(&spaced, false).expect(&spaced);
+    check_requirements(&spaced, true).expect(&spaced);
+    for text in [
+        format!("a==1 --hash=sha512:{} --hash=md5:abcd\n", "ab".repeat(64)),
+        "a==1 --hash=sha256:abcd\n".to_owned(),
+    ] {
+        check_requirements(&text, false).expect(&text);
+    }
+}
+
+#[test]
+fn empty_extras_pass() {
+    check_requirements("foo[]\nbar[ ]>=1\n", false).expect("empty extras");
+}
+
+#[test]
+fn a_marker_string_holds_any_character() {
+    for text in [
+        "a; platform_version == '/:;#@?[]{}$%^&|`~=+<>! x'\n",
+        "a; platform_release == \"x@https://y\"\n",
+        "a; os_name == \"it's\" and 'say \"hi\"' in platform_version\n",
+    ] {
+        check_requirements(text, false).expect(text);
+    }
+}
+
+#[test]
+fn a_leading_byte_order_mark_is_dropped() {
+    for text in ["\u{feff}requests==2.32.3\n", "\u{feff}# tools\nrequests\n"] {
         check_requirements(text, false).expect(text);
     }
 }
@@ -114,6 +199,9 @@ fn a_hostile_file_is_read_in_linear_time() {
         format!("a{}", "==1,".repeat(many)),
         format!("#{}", "coding:".repeat(many)),
         "a\\\n".repeat(many),
+        format!("a ({}", ">=1,".repeat(many)),
+        format!("a{}", " --hash".repeat(many)),
+        format!("a; '{}", "@".repeat(many)),
     ] {
         let _ = check_requirements(&text, false);
     }

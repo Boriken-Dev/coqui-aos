@@ -32,8 +32,8 @@ struct Requirement<'a> {
     name: String,
     /// Its version clauses, each an operator and a version.
     clauses: Vec<(&'a str, &'a str)>,
-    /// How many SHA-256 hashes it carries.
-    hashes: usize,
+    /// Its hashes, each `algorithm:digest`.
+    hashes: Vec<&'a str>,
 }
 
 /// White space as Python's `str.isspace` has it.
@@ -67,8 +67,10 @@ fn next_line<'a>(rest: &mut &'a str) -> Option<&'a str> {
 ///
 /// A line ends at every boundary `str.splitlines` knows. One that ends in a backslash continues in
 /// the next, unless it is only a comment. A comment starts at a `#` that opens the line or follows
-/// white space. What is left is trimmed, and a line with nothing left is dropped.
+/// white space. What is left is trimmed, and a line with nothing left is dropped. A byte-order mark
+/// that opens the text is dropped first, as pip drops it.
 pub(crate) fn requirement_lines(text: &str) -> Vec<(usize, String)> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut found = Vec::new();
     let mut keep = |number: usize, line: &str| {
         let mut after_space = true;
@@ -160,8 +162,11 @@ fn name(text: &str) -> Option<(&str, &str)> {
     (name.starts_with(bounded) && name.ends_with(bounded)).then_some((name, rest))
 }
 
-/// What follows the bracketed extras whose `[` came before `text`.
+/// What follows the bracketed extras whose `[` came before `text`. `[]` is no extra.
 fn after_extras(mut text: &str) -> Option<&str> {
+    if let Some(rest) = skip_blank(text).strip_prefix(']') {
+        return Some(rest);
+    }
     loop {
         let rest = skip_blank(name(skip_blank(text))?.1);
         if let Some(rest) = rest.strip_prefix(']') {
@@ -201,6 +206,59 @@ fn clauses(mut text: &str) -> Option<Vec<(&str, &str)>> {
     }
 }
 
+/// The version clauses `text` is, bare or in parentheses as PEP 508 allows, or `None`.
+fn versions(text: &str) -> Option<Vec<(&str, &str)>> {
+    match text.strip_prefix('(') {
+        Some(inner) => clauses(inner.strip_suffix(')')?.trim_matches(BLANKS)),
+        None => clauses(text),
+    }
+}
+
+/// The `algorithm:digest` of each `--hash` option, written with `=` or a space.
+fn hashes<'a>(options: &[&'a str]) -> Result<Vec<&'a str>, &'static str> {
+    let mut found = Vec::new();
+    let mut options = options.iter();
+    while let Some(option) = options.next() {
+        found.push(match option.strip_prefix("--hash") {
+            Some("") => options
+                .next()
+                .copied()
+                .ok_or("a hash that is not an algorithm and a digest")?,
+            Some(value) if value.starts_with('=') => &value[1..],
+            _ => return Err("an option other than --hash"),
+        });
+    }
+    let digest = |hash: &&str| {
+        hash.split_once(':').is_some_and(|(algorithm, digest)| {
+            !algorithm.is_empty()
+                && algorithm.bytes().all(|b| b.is_ascii_alphanumeric())
+                && !digest.is_empty()
+        })
+    };
+    if found.iter().all(digest) {
+        Ok(found)
+    } else {
+        Err("a hash that is not an algorithm and a digest")
+    }
+}
+
+/// Whether `hash` is `sha256:` and 64 hexadecimal digits, the only hash a lock takes.
+fn is_lock_hash(hash: &str) -> bool {
+    hash.strip_prefix("sha256:")
+        .is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Whether `text` holds `${NAME}` with `NAME` of capitals, digits and `_`: the only variable pip
+/// expands.
+fn has_variable(text: &str) -> bool {
+    text.match_indices("${").any(|(at, _)| {
+        let (name, rest) = take(&text[at + 2..], |c| {
+            c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_'
+        });
+        !name.is_empty() && rest.starts_with('}')
+    })
+}
+
 /// The word `text` starts with, empty for none, and what follows it.
 fn word(text: &str) -> (&str, &str) {
     if text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
@@ -212,12 +270,11 @@ fn word(text: &str) -> (&str, &str) {
     }
 }
 
-/// What follows the quoted text `text` starts with.
+/// What follows the quoted text `text` starts with. It holds any character but its own quotation
+/// mark, as pip's parser reads it.
 fn after_quoted(text: &str) -> Option<&str> {
     let quote = text.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
-    let (_, rest) = take(&text[1..], |c| {
-        c != quote && (c.is_ascii_alphanumeric() || "_ .'\"()<>=!~,+*-".contains(c))
-    });
+    let (_, rest) = take(&text[1..], |c| c != quote);
     rest.strip_prefix(quote)
 }
 
@@ -289,28 +346,19 @@ fn parse_requirement(line: &str) -> Result<Requirement<'_>, &'static str> {
     if text.is_empty() {
         return Err("an option, and only requirements are read");
     }
-    if text.contains("://") || text.contains('@') {
-        return Err("a direct URL");
-    }
-    for option in &options {
-        if !is_hash_option(option) {
-            return Err("an option other than --hash");
-        }
-        if !option
-            .strip_prefix("--hash=sha256:")
-            .is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
-        {
-            return Err("a hash that is not sha256: and 64 hexadecimal digits");
-        }
-    }
-    if text.contains('$') {
-        return Err("a variable, which pip would expand");
-    }
     let (wanted, marker) = match text.split_once(';') {
         Some((wanted, marker)) => (wanted, Some(marker)),
         None => (text, None),
     };
     let wanted = wanted.trim_end_matches(BLANKS);
+    // A marker's quoted string may hold `@` or `://`; before the marker they make a URL.
+    if wanted.contains("://") || wanted.contains('@') {
+        return Err("a direct URL");
+    }
+    let hashes = hashes(&options)?;
+    if has_variable(line) {
+        return Err("a variable, which pip would expand");
+    }
     if wanted.contains(['/', '\\']) || wanted.starts_with('.') {
         return Err("a path");
     }
@@ -320,7 +368,7 @@ fn parse_requirement(line: &str) -> Result<Requirement<'_>, &'static str> {
         Some(extras) => skip_blank(after_extras(extras).ok_or(SHAPE)?),
         None => rest,
     };
-    let clauses = clauses(rest).ok_or(SHAPE)?;
+    let clauses = versions(rest).ok_or(SHAPE)?;
     if marker.is_some_and(|marker| !is_marker(marker)) {
         return Err(SHAPE);
     }
@@ -339,7 +387,7 @@ fn parse_requirement(line: &str) -> Result<Requirement<'_>, &'static str> {
     Ok(Requirement {
         name: normalized,
         clauses,
-        hashes: options.len(),
+        hashes,
     })
 }
 
@@ -358,30 +406,12 @@ pub(crate) fn pinned_versions(text: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The encoding a comment line declares, as pip looks for one (PEP 263).
-fn declared_encoding(line: &str) -> Option<&str> {
-    let mut rest = line.starts_with('#').then_some(line)?;
-    loop {
-        rest = rest.split_once("coding")?.1;
-        if let Some(value) = rest.strip_prefix([':', '=']) {
-            let value = value.trim_start_matches([' ', '\t', '\r', '\x0b', '\x0c']);
-            let (encoding, _) = take(value, |c| {
-                c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')
-            });
-            if !encoding.is_empty() {
-                return Some(encoding);
-            }
-        }
-    }
-}
-
 /// Refuses a requirements file before pip reads it, unless every line is a requirement
-/// (`name[extras] versions ; marker`, with `--hash=sha256:` options) or a comment.
+/// (`name[extras] versions ; marker`, with `--hash` options) or a comment.
 ///
 /// pip would otherwise follow `-r` and `-c`, change the index, expand a variable or install a URL,
 /// a path or an archive. In a `locked` file each requirement also has exactly one version clause,
-/// an `==`, and at least one hash. A comment in the first two lines that declares an encoding other
-/// than UTF-8 is refused too, since pip would then read other lines than these.
+/// an `==`, and at least one hash, and every hash is `sha256:` and 64 hexadecimal digits.
 ///
 /// # Errors
 ///
@@ -391,25 +421,19 @@ fn declared_encoding(line: &str) -> Option<&str> {
 pub fn check_requirements(text: &str, locked: bool) -> Result<(), Error> {
     let refused =
         |why: &str, number: usize| Error::new(Class::InvalidRequirements, why).on_line(number);
-    for (at, line) in text.split('\n').take(2).enumerate() {
-        if declared_encoding(line).is_some_and(|encoding| {
-            !["utf-8", "utf8"]
-                .iter()
-                .any(|utf8| encoding.eq_ignore_ascii_case(utf8))
-        }) {
-            return Err(refused(
-                "a comment that declares an encoding other than UTF-8",
-                at + 1,
-            ));
-        }
-    }
     for (number, line) in requirement_lines(text) {
         let found = parse_requirement(&line).map_err(|why| refused(why, number))?;
         if locked && !matches!(found.clauses[..], [("==", _)]) {
             return Err(refused("a requirement not pinned with ==", number));
         }
-        if locked && found.hashes == 0 {
+        if locked && found.hashes.is_empty() {
             return Err(refused("a requirement without a hash", number));
+        }
+        if locked && !found.hashes.iter().all(|hash| is_lock_hash(hash)) {
+            return Err(refused(
+                "a hash that is not sha256: and 64 hexadecimal digits",
+                number,
+            ));
         }
     }
     Ok(())

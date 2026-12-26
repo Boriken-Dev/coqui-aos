@@ -28,15 +28,18 @@ const NAME = /[A-Za-z0-9][A-Za-z0-9._-]*/y;
 const OPERATOR = /===|~=|==|!=|<=|>=|<|>/y;
 const VERSION = /[A-Za-z0-9._*+!-]+/y;
 const WORD = /[A-Za-z_][A-Za-z0-9_.]*/y;
-const TEXT = /'[A-Za-z0-9_ ."()<>=!~,+*-]*'|"[A-Za-z0-9_ .'()<>=!~,+*-]*"/y;
-const HASH = /^--hash=sha256:[0-9A-Fa-f]{64}$/;
-const ENCODING = /coding[:=][ \t\r\f\v]*([A-Za-z0-9_.-]+)/;
+// A marker's string holds any character but its own quotation mark, as pip's parser reads it.
+const TEXT = /'[^']*'|"[^"]*"/y;
+const HASH = /^[A-Za-z0-9]+:.+$/;
+const LOCK_HASH = /^sha256:[0-9A-Fa-f]{64}$/;
+// The only form of variable pip expands.
+const VARIABLE = /\$\{[A-Z0-9_]+\}/;
 
-/** One requirement: its name normalized as PEP 503 does, its version clauses, and how many SHA-256 hashes it carries. */
+/** One requirement: its name normalized as PEP 503 does, its version clauses, and its hashes as `algorithm:digest`. */
 interface Requirement {
   readonly name: string;
   readonly clauses: ReadonlyArray<readonly [operator: string, version: string]>;
-  readonly hashes: number;
+  readonly hashes: readonly string[];
 }
 
 /** The token of `text` at `at`, empty for none. */
@@ -75,9 +78,10 @@ function withoutComment(line: string): string {
  *
  * A line ends at every boundary `str.splitlines` knows. One that ends in a backslash continues in the next, unless it is
  * only a comment. A comment starts at a `#` that opens the line or follows white space. What is left is trimmed, and a
- * line with nothing left is dropped.
+ * line with nothing left is dropped. A byte-order mark that opens the text is dropped first, as pip drops it.
  */
 export function requirementLines(text: string): Array<[number: number, line: string]> {
+  if (text.startsWith("\ufeff")) text = text.slice(1);
   const found: Array<[number, string]> = [];
   let held: string[] = [];
   let first = 0;
@@ -134,14 +138,17 @@ function nameEnd(text: string, at: number): number {
   return name === "" || "._-".includes(name.at(-1)!) ? -1 : at + name.length;
 }
 
-/** Where the bracketed extras whose `[` is at `at` end, or -1. */
+/** Where the bracketed extras whose `[` is at `at` end, or -1. `[]` is no extra. */
 function extrasEnd(text: string, at: number): number {
+  at = skipBlank(text, at + 1);
+  if (text[at] === "]") return at + 1;
   for (;;) {
-    const end = nameEnd(text, skipBlank(text, at + 1));
+    const end = nameEnd(text, at);
     if (end === -1) return -1;
     at = skipBlank(text, end);
     if (text[at] === "]") return at + 1;
     if (text[at] !== ",") return -1;
+    at = skipBlank(text, at + 1);
   }
 }
 
@@ -161,6 +168,31 @@ function clausesOf(text: string): Array<[string, string]> | undefined {
     if (at === text.length) return found;
     if (text[at] !== ",") return undefined;
   }
+}
+
+/** The version clauses `text` is, bare or in parentheses as PEP 508 allows, or `undefined`. */
+function versionsOf(text: string): Array<[string, string]> | undefined {
+  if (!text.startsWith("(")) return clausesOf(text);
+  if (!text.endsWith(")")) return undefined;
+  return clausesOf(trimBlank(text.slice(1, -1)));
+}
+
+/** The `algorithm:digest` of each `--hash` option, written with `=` or a space, or why one is no hash. */
+function hashesOf(options: readonly string[]): string[] | string {
+  const found: string[] = [];
+  for (let at = 0; at < options.length; at += 1) {
+    const option = options[at]!;
+    if (option === "--hash") {
+      at += 1;
+      if (at === options.length) return "a hash that is not an algorithm and a digest";
+      found.push(options[at]!);
+    } else if (option.startsWith("--hash=")) {
+      found.push(option.slice("--hash=".length));
+    } else {
+      return "an option other than --hash";
+    }
+  }
+  return found.every((hash) => HASH.test(hash)) ? found : "a hash that is not an algorithm and a digest";
 }
 
 /**
@@ -215,14 +247,13 @@ function parseRequirement(line: string): Requirement | string {
   const shape = "not a name with its extras, versions and marker";
   const [text, options] = splitOptions(line);
   if (text === "") return "an option, and only requirements are read";
-  if (text.includes("://") || text.includes("@")) return "a direct URL";
-  for (const option of options) {
-    if (!isHashOption(option)) return "an option other than --hash";
-    if (!HASH.test(option)) return "a hash that is not sha256: and 64 hexadecimal digits";
-  }
-  if (text.includes("$")) return "a variable, which pip would expand";
   const semicolon = text.indexOf(";");
   const wanted = trimBlank(semicolon === -1 ? text : text.slice(0, semicolon));
+  // A marker's quoted string may hold `@` or `://`; before the marker they make a URL.
+  if (wanted.includes("://") || wanted.includes("@")) return "a direct URL";
+  const hashes = hashesOf(options);
+  if (typeof hashes === "string") return hashes;
+  if (VARIABLE.test(line)) return "a variable, which pip would expand";
   if (wanted.includes("/") || wanted.includes("\\") || wanted.startsWith(".")) return "a path";
   const end = nameEnd(wanted, 0);
   if (end === -1) return shape;
@@ -232,14 +263,14 @@ function parseRequirement(line: string): Requirement | string {
     if (after === -1) return shape;
     after = skipBlank(wanted, after);
   }
-  const clauses = clausesOf(wanted.slice(after));
+  const clauses = versionsOf(wanted.slice(after));
   if (clauses === undefined || (semicolon !== -1 && !isMarker(text.slice(semicolon + 1)))) return shape;
   const name = wanted.slice(0, end);
   const file = (clauses.length === 0 ? name : wanted).toLowerCase();
   if (ARCHIVES.some((ending) => file.endsWith(ending))) {
     return "the name of an archive, which pip would install as a file";
   }
-  return { name: name.replace(/[-_.]+/g, "-").toLowerCase(), clauses, hashes: options.length };
+  return { name: name.replace(/[-_.]+/g, "-").toLowerCase(), clauses, hashes };
 }
 
 /**
@@ -259,30 +290,26 @@ export function pinnedVersions(text: string): Map<string, string> {
 
 /**
  * Refuses a requirements file before pip reads it, unless every line is a requirement (`name[extras] versions ; marker`,
- * with `--hash=sha256:` options) or a comment.
+ * with `--hash` options) or a comment.
  *
  * pip would otherwise follow `-r` and `-c`, change the index, expand a variable or install a URL, a path or an archive. In
- * a `locked` file each requirement also has exactly one version clause, an `==`, and at least one hash. A comment in the
- * first two lines that declares an encoding other than UTF-8 is refused too, since pip would then read other lines than
- * these.
+ * a `locked` file each requirement also has exactly one version clause, an `==`, and at least one hash, and every hash is
+ * `sha256:` and 64 hexadecimal digits.
  *
  * Throws `invalid-requirements` on the first line refused, with the reason as its subject and the line's number; the
  * line's text, which may hold a credential, is never quoted.
  */
 export function checkRequirements(text: string, locked: boolean): void {
   const refused = (why: string, number: number): AosError => new AosError("invalid-requirements", why).onLine(number);
-  for (const [at, line] of text.split("\n", 2).entries()) {
-    const encoding = line.startsWith("#") ? ENCODING.exec(line)?.[1] : undefined;
-    if (encoding !== undefined && !/^utf-?8$/i.test(encoding)) {
-      throw refused("a comment that declares an encoding other than UTF-8", at + 1);
-    }
-  }
   for (const [number, line] of requirementLines(text)) {
     const found = parseRequirement(line);
     if (typeof found === "string") throw refused(found, number);
     if (locked && (found.clauses.length !== 1 || found.clauses[0]![0] !== "==")) {
       throw refused("a requirement not pinned with ==", number);
     }
-    if (locked && found.hashes === 0) throw refused("a requirement without a hash", number);
+    if (locked && found.hashes.length === 0) throw refused("a requirement without a hash", number);
+    if (locked && !found.hashes.every((hash) => LOCK_HASH.test(hash))) {
+      throw refused("a hash that is not sha256: and 64 hexadecimal digits", number);
+    }
   }
 }

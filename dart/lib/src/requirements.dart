@@ -29,23 +29,22 @@ final RegExp _name = RegExp(r'[A-Za-z0-9][A-Za-z0-9._-]*');
 final RegExp _operator = RegExp(r'===|~=|==|!=|<=|>=|<|>');
 final RegExp _version = RegExp(r'[A-Za-z0-9._*+!-]+');
 final RegExp _word = RegExp(r'[A-Za-z_][A-Za-z0-9_.]*');
-final RegExp _text = RegExp(
-  '\'[A-Za-z0-9_ ."()<>=!~,+*-]*\''
-  '|"[A-Za-z0-9_ .\'()<>=!~,+*-]*"',
-);
-final RegExp _hash = RegExp(r'^--hash=sha256:[0-9A-Fa-f]{64}$');
-final RegExp _encoding = RegExp(r'coding[:=][ \t\r\f\v]*([A-Za-z0-9_.-]+)');
-final RegExp _utf8 = RegExp(r'^utf-?8$', caseSensitive: false);
+// A marker's string holds any character but its own quotation mark, as pip's parser reads it.
+final RegExp _text = RegExp('\'[^\']*\'|"[^"]*"');
+final RegExp _hash = RegExp(r'^[A-Za-z0-9]+:.+$');
+final RegExp _lockHash = RegExp(r'^sha256:[0-9A-Fa-f]{64}$');
+// The only form of variable pip expands.
+final RegExp _variable = RegExp(r'\$\{[A-Z0-9_]+\}');
 final RegExp _lineEnd = RegExp('\r\n|[\n\r\v\f\x1c-\x1e\x85\u2028\u2029]');
 final RegExp _blanks = RegExp(r'[ \t]');
 final RegExp _separators = RegExp(r'[-_.]+');
 
-/// One requirement of a file: its name normalized as PEP 503 does, its version clauses, and how
-/// many SHA-256 hashes it carries.
+/// One requirement of a file: its name normalized as PEP 503 does, its version clauses, and its
+/// hashes as `algorithm:digest`.
 typedef _Requirement = ({
   String name,
   List<(String operator, String version)> clauses,
-  int hashes,
+  List<String> hashes,
 });
 
 /// Why a line is no requirement, in words that hold none of its text.
@@ -90,8 +89,10 @@ String _withoutComment(String line) {
 ///
 /// A line ends at every boundary `str.splitlines` knows. One that ends in a backslash continues
 /// in the next, unless it is only a comment. A comment starts at a `#` that opens the line or
-/// follows white space. What is left is trimmed, and a line with nothing left is dropped.
+/// follows white space. What is left is trimmed, and a line with nothing left is dropped. A
+/// byte-order mark that opens the text is dropped first, as pip drops it.
 List<(int number, String line)> requirementLines(String text) {
+  if (text.startsWith('\ufeff')) text = text.substring(1);
   final found = <(int, String)>[];
   var held = <String>[];
   var first = 0;
@@ -148,14 +149,17 @@ int _nameEnd(String text, int at) {
       : at + name.length;
 }
 
-/// Where the bracketed extras whose `[` is at [at] end, or -1.
+/// Where the bracketed extras whose `[` is at [at] end, or -1. `[]` is no extra.
 int _extrasEnd(String text, int at) {
+  at = _skipBlank(text, at + 1);
+  if (_has(text, at, ']')) return at + 1;
   for (;;) {
-    final end = _nameEnd(text, _skipBlank(text, at + 1));
+    final end = _nameEnd(text, at);
     if (end == -1) return -1;
     at = _skipBlank(text, end);
     if (_has(text, at, ']')) return at + 1;
     if (!_has(text, at, ',')) return -1;
+    at = _skipBlank(text, at + 1);
   }
 }
 
@@ -175,6 +179,34 @@ List<(String, String)>? _clausesOf(String text) {
     if (at == text.length) return found;
     if (text[at] != ',') return null;
   }
+}
+
+/// The version clauses [text] is, bare or in parentheses as PEP 508 allows, or null.
+List<(String, String)>? _versionsOf(String text) {
+  if (!text.startsWith('(')) return _clausesOf(text);
+  if (!text.endsWith(')')) return null;
+  return _clausesOf(trimBlank(text.substring(1, text.length - 1)));
+}
+
+/// The `algorithm:digest` of each `--hash` option, written with `=` or a space. Throws
+/// [_Refusal] for any other option and for a hash that is not one.
+List<String> _hashesOf(List<String> options) {
+  const notDigest = _Refusal('a hash that is not an algorithm and a digest');
+  final found = <String>[];
+  for (var at = 0; at < options.length; at += 1) {
+    final option = options[at];
+    if (option == '--hash') {
+      at += 1;
+      if (at == options.length) throw notDigest;
+      found.add(options[at]);
+    } else if (option.startsWith('--hash=')) {
+      found.add(option.substring('--hash='.length));
+    } else {
+      throw const _Refusal('an option other than --hash');
+    }
+  }
+  if (!found.every(_hash.hasMatch)) throw notDigest;
+  return found;
 }
 
 enum _Wanted { value, operator, otherValue, joint }
@@ -235,26 +267,18 @@ _Requirement _parseRequirement(String line) {
   if (text == '') {
     throw const _Refusal('an option, and only requirements are read');
   }
-  if (text.contains('://') || text.contains('@')) {
-    throw const _Refusal('a direct URL');
-  }
-  for (final option in options) {
-    if (!_isHashOption(option)) {
-      throw const _Refusal('an option other than --hash');
-    }
-    if (!_hash.hasMatch(option)) {
-      throw const _Refusal(
-        'a hash that is not sha256: and 64 hexadecimal digits',
-      );
-    }
-  }
-  if (text.contains(r'$')) {
-    throw const _Refusal('a variable, which pip would expand');
-  }
   final semicolon = text.indexOf(';');
   final wanted = trimBlank(
     semicolon == -1 ? text : text.substring(0, semicolon),
   );
+  // A marker's quoted string may hold `@` or `://`; before the marker they make a URL.
+  if (wanted.contains('://') || wanted.contains('@')) {
+    throw const _Refusal('a direct URL');
+  }
+  final hashes = _hashesOf(options);
+  if (_variable.hasMatch(line)) {
+    throw const _Refusal('a variable, which pip would expand');
+  }
   if (wanted.contains('/') || wanted.contains('\\') || wanted.startsWith('.')) {
     throw const _Refusal('a path');
   }
@@ -266,7 +290,7 @@ _Requirement _parseRequirement(String line) {
     if (after == -1) throw shape;
     after = _skipBlank(wanted, after);
   }
-  final clauses = _clausesOf(wanted.substring(after));
+  final clauses = _versionsOf(wanted.substring(after));
   if (clauses == null ||
       (semicolon != -1 && !_isMarker(text.substring(semicolon + 1)))) {
     throw shape;
@@ -281,7 +305,7 @@ _Requirement _parseRequirement(String line) {
   return (
     name: asciiLower(name.replaceAll(_separators, '-')),
     clauses: clauses,
-    hashes: options.length,
+    hashes: hashes,
   );
 }
 
@@ -304,32 +328,17 @@ Map<String, String> pinnedVersions(String text) {
 }
 
 /// Refuses a requirements file before pip reads it, unless every line is a requirement
-/// (`name[extras] versions ; marker`, with `--hash=sha256:` options) or a comment.
+/// (`name[extras] versions ; marker`, with `--hash` options) or a comment.
 ///
 /// pip would otherwise follow `-r` and `-c`, change the index, expand a variable or install a
 /// URL, a path or an archive. In a [locked] file each requirement also has exactly one version
-/// clause, an `==`, and at least one hash. A comment in the first two lines that declares an
-/// encoding other than UTF-8 is refused too, since pip would then read other lines than these.
+/// clause, an `==`, and at least one hash, and every hash is `sha256:` and 64 hexadecimal digits.
 ///
 /// Throws `invalid-requirements` on the first line refused, with the reason as its subject and
 /// the line's number; the line's text, which may hold a credential, is never quoted.
 void checkRequirements(String text, bool locked) {
   AosError refused(String why, int number) =>
       AosError('invalid-requirements', why).onLine(number);
-  var start = 0;
-  for (var number = 1; number <= 2; number += 1) {
-    final at = text.indexOf('\n', start);
-    final line = text.substring(start, at == -1 ? text.length : at);
-    final declared = line.startsWith('#') ? _encoding.firstMatch(line) : null;
-    if (declared != null && !_utf8.hasMatch(declared[1]!)) {
-      throw refused(
-        'a comment that declares an encoding other than UTF-8',
-        number,
-      );
-    }
-    if (at == -1) break;
-    start = at + 1;
-  }
   for (final (number, line) in requirementLines(text)) {
     final _Requirement found;
     try {
@@ -341,8 +350,14 @@ void checkRequirements(String text, bool locked) {
         (found.clauses.length != 1 || found.clauses.first.$1 != '==')) {
       throw refused('a requirement not pinned with ==', number);
     }
-    if (locked && found.hashes == 0) {
+    if (locked && found.hashes.isEmpty) {
       throw refused('a requirement without a hash', number);
+    }
+    if (locked && !found.hashes.every(_lockHash.hasMatch)) {
+      throw refused(
+        'a hash that is not sha256: and 64 hexadecimal digits',
+        number,
+      );
     }
   }
 }

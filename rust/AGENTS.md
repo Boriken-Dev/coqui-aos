@@ -204,7 +204,7 @@ pub fn dependencies_of(manifest, tree, os: &str) -> Result<Vec<Dependency>, Part
 pub fn check_requirements(text: &str, locked: bool) -> Result<(), Error>   // `invalid-requirements` unless every line is a requirement or a comment, as pip reads them; never quotes the line
 ```
 
-A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
+A requirements file's line is `name[extras] versions ; marker` with `--hash` options (`--hash=alg:digest` or `--hash alg:digest`), versions bare or in parentheses, extras possibly empty, a marker's strings holding any character. A byte-order mark that opens the text is dropped, and a `coding:` comment is a comment like any other. `locked` also wants exactly one `==` clause and at least one hash on each, every hash `sha256:` and 64 hexadecimal digits. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 
 `with_text` ignores a path the tree does not hold; `with_bytes` adds it. The body of `OVERLAY.md` is the context default when its text was read into the tree.
 

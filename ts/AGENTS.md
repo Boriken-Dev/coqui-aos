@@ -164,7 +164,7 @@ checkRequirements(text: string, locked: boolean): void    // `invalid-requiremen
 
 `serverEnvironment` takes the environment `composedEnvironment` built (all overlays applied) and leaves it alone, so build that once and call it for each server. `names` are the variables the server's own `env_passthrough` and `env` set: a consumer whose agent starts the server passes those with `env`'s values. An ungranted or unset optional reference is left out; a required one is `unresolved-reference` naming the variable, and that server does not start. A name that is no stdio server of the overlay is `unresolved-reference` naming it. `env` holds secrets: print names only.
 
-A requirements file's line is `name[extras] versions ; marker` with `--hash=sha256:<64 hex>` options, versions without parentheses. `locked` also wants exactly one `==` clause and a hash on each. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
+A requirements file's line is `name[extras] versions ; marker` with `--hash` options (`--hash=alg:digest` or `--hash alg:digest`), versions bare or in parentheses, extras possibly empty, a marker's strings holding any character. A byte-order mark that opens the text is dropped, and a `coding:` comment is a comment like any other. `locked` also wants exactly one `==` clause and at least one hash on each, every hash `sha256:` and 64 hexadecimal digits. Check the text of every requirements file, a default one included, before pip gets it: reading the dependencies does not.
 
 `OverlayTree` is immutable. `withText` ignores a path the tree does not hold; `withBytes` adds it. The body of `OVERLAY.md` is the context default when its text was read into the tree.
 
