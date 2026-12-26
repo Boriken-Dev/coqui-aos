@@ -574,7 +574,26 @@ export class Check {
         if (key === "context") this.each(entry, there, (path, deeper) => this.relPath(path, deeper));
         else if (key === "skills") this.boolean(entry, there);
         else if (key === "model" || key === "effort") this.string(entry, there, (text) => text !== "");
+        else if (key === "delegate") this.delegate(entry, there);
       }
+    }
+  }
+
+  /** A harness's delegation hint: `default`, `sources` and `max_running`, and no other key. */
+  delegate(value: Value, at: string): void {
+    if (!(value instanceof Map)) {
+      this.fail("schema", at);
+      return;
+    }
+    const named = (text: string): boolean => text !== "";
+    for (const [key, entry] of value) {
+      const there = join(at, key);
+      if (key === "default") this.string(entry, there, named);
+      else if (key === "sources") {
+        this.each(entry, there, (source, deeper) => this.string(source, deeper, named));
+        this.unique(entry, there);
+      } else if (key === "max_running") this.integer(entry, there, 0n, 2147483647n);
+      else this.fail("schema", there);
     }
   }
 

@@ -801,7 +801,31 @@ class Check {
           boolean(entry, there);
         } else if (key == 'model' || key == 'effort') {
           string(entry, there, (text) => text != '');
+        } else if (key == 'delegate') {
+          delegate(entry, there);
         }
+      }
+    }
+  }
+
+  /// A harness's delegation hint: `default`, `sources` and `max_running`, and no other key.
+  void delegate(Object value, String at) {
+    if (value is! Map<String, Object>) {
+      fail('schema', at);
+      return;
+    }
+    bool named(String text) => text != '';
+    for (final MapEntry(key: key, value: entry) in value.entries) {
+      final there = join(at, key);
+      if (key == 'default') {
+        string(entry, there, named);
+      } else if (key == 'sources') {
+        each(entry, there, (source, deeper) => string(source, deeper, named));
+        unique(entry, there);
+      } else if (key == 'max_running') {
+        integer(entry, there, BigInt.zero, BigInt.from(2147483647));
+      } else {
+        fail('schema', there);
       }
     }
   }

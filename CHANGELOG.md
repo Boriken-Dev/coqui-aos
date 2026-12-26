@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `validate` in TypeScript and Dart checks a harness's `delegate` hint, as Rust and Python do.
+
 ### Added
 
 - A project's context files, from specification revision af1fa7d, in every language (`context_files`, `contextFiles`):
