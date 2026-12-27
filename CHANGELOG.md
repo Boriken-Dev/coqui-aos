@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Rust, feature `embeddings`: `HttpEmbedder` is built on coqui-syshttp (at 339418ed, with coqui-proxy 3fc56a4d and
+  coqui-sslcontext 459c3b8a): it takes the operating system's proxy settings as well as the environment's, loopback
+  always direct, and no certificate list is compiled in. `ureq` is no longer built with its `rustls` and
+  `platform-verifier` features, so other code of a program that used `ureq` over TLS only because this crate turned
+  them on enables them itself.
+
 ### Security
 
 - **`check_requirements` (`checkRequirements`) accepts only what it can parse, in every language**: each line of a
