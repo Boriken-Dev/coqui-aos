@@ -63,20 +63,21 @@ impl Server {
             .expect("params")
             .signed_by(&key, &issuer)
             .expect("certificate");
-        let config = rustls::ServerConfig::builder_with_provider(Arc::new(
-            rustls::crypto::ring::default_provider(),
-        ))
-        .with_safe_default_protocol_versions()
-        .expect("versions")
-        .with_no_client_auth()
-        .with_single_cert(
-            vec![
-                certificate.der().clone(),
-                authority_certificate.der().clone(),
-            ],
-            PrivatePkcs8KeyDer::from(key.serialize_der()).into(),
-        )
-        .expect("server configuration");
+        // Newer rustls releases deprecate this provider; the test needs no more than it has.
+        #[allow(deprecated, reason = "a loopback test server")]
+        let provider = rustls::crypto::ring::default_provider();
+        let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
+            .with_safe_default_protocol_versions()
+            .expect("versions")
+            .with_no_client_auth()
+            .with_single_cert(
+                vec![
+                    certificate.der().clone(),
+                    authority_certificate.der().clone(),
+                ],
+                PrivatePkcs8KeyDer::from(key.serialize_der()).into(),
+            )
+            .expect("server configuration");
         Self::start(Some(Arc::new(config)), authority_certificate.pem())
     }
 
