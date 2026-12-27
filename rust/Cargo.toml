@@ -31,7 +31,7 @@ serde = ["dep:serde"]
 # beside the committed one) and its `SearchBackend`. It reads and writes files.
 index = ["dep:serde", "dep:globset", "dep:data-encoding"]
 # `coqui_aos::index::HttpEmbedder`: an OpenAI-compatible embeddings endpoint over HTTP.
-embeddings = ["index", "dep:ureq"]
+embeddings = ["index", "dep:ureq", "dep:coqui-syshttp"]
 
 [dependencies]
 # The settings types describe themselves once, through these derives.
@@ -53,8 +53,10 @@ tplx-rs = { git = "https://github.com/jose-pr/tplx-rs", rev = "0298ec416a1676d08
 globset = { version = "0.4", default-features = false, optional = true }
 # The index stores vectors as base64.
 data-encoding = { version = "2", default-features = false, features = ["std"], optional = true }
-# The embeddings client, with the platform's certificate verifier.
-ureq = { version = "3.5", default-features = false, features = ["rustls", "platform-verifier"], optional = true }
+# The embeddings client: coqui-syshttp's `ureq` agent, with the system's certificates and proxy. No TLS feature of
+# ureq's own: its `rustls` feature would compile a list of root certificates into the program.
+ureq = { version = "3.5", default-features = false, optional = true }
+coqui-syshttp = { git = "https://github.com/Boriken-Dev/coqui-syshttp", rev = "339418ed04bb6eb3dc40ec787cdef173a077bb9d", features = ["ureq"], optional = true }
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde", "preserve_order"] }
 # A refusal's subject escapes the characters of the general categories the specification names.
 unicode-general-category = "1"
@@ -64,6 +66,9 @@ unicode-general-category = "1"
 coqui-aos = { path = ".", default-features = false, features = ["test-support", "serde"] }
 # Directories the tree tests write.
 tempfile = "3"
+# A server whose certificate, made at test time, the embeddings client must refuse.
+rcgen = { version = "0.14", default-features = false, features = ["ring", "pem"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [lints.rust]
 missing_docs = "warn"
@@ -79,3 +84,8 @@ required-features = ["fs"]
 [[test]]
 name = "knowledge_index"
 required-features = ["index"]
+
+# Asks loopback servers for embeddings.
+[[test]]
+name = "embeddings_http"
+required-features = ["embeddings"]
