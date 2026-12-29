@@ -68,6 +68,42 @@ fn an_env_script_s_output_is_held_to_the_depth_setting() {
 }
 
 #[test]
+fn a_json_document_that_is_an_empty_container_is_read_whole() {
+    let settings = Settings::default();
+    for text in ["#!json\n{}", "#!json\n { } \n"] {
+        let document = read_document(text.as_bytes(), &settings).expect(text);
+        assert!(document.is_empty(), "{text}");
+    }
+    let nested = read_document(b"#!json\n{\"x\": {}, \"y\": [[], {}]}", &settings).expect("read");
+    assert_eq!(Value::Object(nested), json!({"x": {}, "y": [[], {}]}));
+
+    let refused = |text: &str| {
+        let error = read_document(text.as_bytes(), &settings).expect_err(text);
+        error.class.as_str()
+    };
+    // A list is refused for being one, empty or not.
+    assert_ne!(refused("#!json\n[]"), "parse-error");
+    assert_eq!(refused("#!json\n[]"), refused("#!json\n[1]"));
+    for text in [
+        "#!json\n{",
+        "#!json\n[",
+        "#!json\n{} {}",
+        "#!json\n[],",
+        "#!json\n{]",
+    ] {
+        assert_eq!(refused(text), "parse-error", "{text}");
+    }
+
+    // An env script with nothing to set.
+    for text in ["{}", " {}\n", "{}\n{}\n"] {
+        let output = read_env_script_output(text.as_bytes(), &settings).expect(text);
+        assert!(output.is_empty(), "{text}");
+    }
+    let list = read_env_script_output(b"[]", &settings).expect_err("a list");
+    assert_eq!(list.class, Class::EnvScriptOutput);
+}
+
+#[test]
 fn an_unclosed_expression_repeated_is_text_in_one_pass_and_a_nested_one_is_charged() {
     let text = "${".repeat(200_000);
     let started = Instant::now();

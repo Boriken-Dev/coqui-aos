@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Rust: a JSON document that is only `{}` or `[]` is read; it was refused as ending early, so an env script that printed `{}`
+  failed.
 - Python and Rust refuse an `env` entry whose `path` leaves the overlay (`../x`, an absolute path) as
   `invalid-reference`, as TypeScript and Dart do, also for a manifest that was not validated first. They gave the
   path.
