@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   `invalid-reference`, as TypeScript and Dart do, also for a manifest that was not validated first. They gave the
   path.
 - TypeScript: printing an `Environment` (`console.log`, `util.inspect`) no longer shows its values, secrets included.
+- TypeScript: printing a `Facts`, or writing it as JSON, shows its `os`, `root`, `identity` and `pinned` alone.
 - `validate` in TypeScript and Dart checks a harness's `delegate` hint, as Rust and Python do.
 
 ### Added

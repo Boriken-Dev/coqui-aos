@@ -120,7 +120,10 @@ export interface FactsFields {
   settings: Settings;
 }
 
-/** The consumer's facts: its operating system, where the overlay is, what the user granted, and what it can run. */
+/**
+ * The consumer's facts: its operating system, where the overlay is, what the user granted, and what it can run.
+ * Inspection and `toJSON` show `os`, `root`, `identity` and `pinned` alone.
+ */
 export class Facts implements FactsFields {
   os: string;
   root = "";
@@ -155,6 +158,14 @@ export class Facts implements FactsFields {
   /** A copy with fields changed. */
   with(changes: Partial<FactsFields>): Facts {
     return new Facts(this.os, { ...this, ...changes });
+  }
+
+  toJSON(): Record<string, unknown> {
+    return { os: this.os, root: this.root, identity: this.identity, pinned: this.pinned };
+  }
+
+  [Symbol.for("nodejs.util.inspect.custom")](): string {
+    return `Facts ${JSON.stringify(this.toJSON())}`;
   }
 
   get windows(): boolean {

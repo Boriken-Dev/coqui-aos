@@ -4,6 +4,7 @@ import { inspect } from "node:util";
 import { test } from "node:test";
 import { PartialLock } from "../src/defaults.ts";
 import { Digest, digestEntries } from "../src/digest.ts";
+import { Facts } from "../src/environment.ts";
 import { AosError } from "../src/error.ts";
 import { Settings } from "../src/limits.ts";
 import { readDocument, readEnvScriptOutput } from "../src/read.ts";
@@ -55,6 +56,24 @@ test("a source's inspected output shows no credential", () => {
     assert.ok(!shown.includes("SECRET") && !shown.includes("QUERY"), shown);
   }
   assert.ok(source.holdsCredentials());
+});
+
+test("printed facts show no value a consumer resolved", () => {
+  const facts = new Facts("linux", {
+    root: "/overlays/one",
+    baseEnv: new Map([["BASE", "s3cret-1"]]),
+    hostEnv: new Map([["HOST", "s3cret-2"]]),
+    secrets: new Map([["token", "s3cret-3"]]),
+    secretFiles: new Map([["key", "s3cret-4"]]),
+    providerValues: new Map([["vault", new Map([["key", "s3cret-5"]])]]),
+  });
+  for (const held of [facts, facts.with({ pinned: true })]) {
+    for (const shown of [inspect(held, { depth: 9, showHidden: true }), inspect({ held }), JSON.stringify(held)]) {
+      assert.ok(!shown.includes("s3cret"), shown);
+      assert.ok(shown.includes("/overlays/one"), shown);
+    }
+    assert.equal(held.secrets.get("token"), "s3cret-3");
+  }
 });
 
 test("a TOML refusal quotes nothing from the document", () => {

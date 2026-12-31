@@ -175,7 +175,7 @@ resolve(overlays: ReadonlyMap<string, Document>, requested): Resolution;  compos
 compose(overlays, requested, trees: ReadonlyMap<string, OverlayTree>): Composition
 environments(overlays, active, trees, os: string, removed: readonly string[]): Environments     // throws `partial-lock`; a name with no manifest is skipped
 effective(manifest: Document, facts: Facts): Effective
-class Facts { constructor(os: string, changes?); with(changes): Facts }    // fields: os, root, identity, state, pinned, baseEnv, hostEnv, grants, secrets, secretFiles, providers, providerValues, enforcesNetwork, envScriptsEnabled, gateEnvScripts, digest, allowed, interpreters, packages, tree, settings
+class Facts { constructor(os: string, changes?); with(changes): Facts }    // fields: os, root, identity, state, pinned, baseEnv, hostEnv, grants, secrets, secretFiles, providers, providerValues, enforcesNetwork, envScriptsEnabled, gateEnvScripts, digest, allowed, interpreters, packages, tree, settings; inspection and toJSON show os, root, identity, pinned alone
 class Environment { constructor(base?: Iterable<[string, string]>, windows?: boolean);  settings(s), get, set(name, value, secret), unset, values(), isSecret, clone }
 composedEnvironment(active: Array<[Document, Facts]>, base: Environment, preEnv: ReadonlyMap<string, HookRun>, nonDefaults: NonDefaultSetting[]): { env | undefined, error | undefined, hookReports, hookNonDefaults }
 preparation(change, record, digest, setup, dependencies, fails): Preparation;  setupPhase(change, recorded, digest): Phase | undefined;
